@@ -224,22 +224,22 @@ const NAV_GROUPS = [
 function Ic({n,size=16,style:{}}={style:{}}){return <i className={"ti "+n} style={{fontSize:size,lineHeight:1,...(arguments[0]?.style||{})}} aria-hidden/>;}
 function Av({i,size=34}){const bg=AVC[i]||"#0694a2";return <div style={{width:size,height:size,borderRadius:"50%",background:bg+"20",border:"1.5px solid "+bg+"45",display:"flex",alignItems:"center",justifyContent:"center",fontSize:Math.round(size*.33),fontWeight:700,color:bg,flexShrink:0}}>{i}</div>;}
 function Tag({label}){const m={VIP:[C.aBg,"#92400e"],Regular:[C.pBg,C.p],New:[C.gBg,"#276749"],"At-Risk":[C.oBg,"#9a3412"],Inactive:[C.s3,C.sec],Nails:[C.vBg,C.v],Facial:[C.pBg,C.p],Hair:[C.pBg,C.p],Lashes:[C.pBg,C.t||C.p],confirmed:[C.gBg,"#276749"],completed:[C.gBg,"#276749"],"in-progress":[C.pBg,C.p],pending:[C.aBg,"#92400e"],cancelled:[C.rBg,C.r],settled:[C.gBg,"#276749"],refunded:[C.rBg,C.r],active:[C.gBg,"#276749"],"at-risk":[C.oBg,"#9a3412"],inactive:[C.s3,C.sec],trial:[C.pBg,C.p],Starter:[C.s3,C.sec],Growth:[C.pBg,C.p],Professional:[C.vBg,C.v],sent:[C.pBg,C.p],paid:[C.gBg,"#276749"],draft:[C.s3,C.sec],overdue:[C.rBg,C.r]};const s=m[label]||[C.s3,C.sec];return <span style={{fontSize:10,fontWeight:700,padding:"2px 9px",borderRadius:20,background:s[0],color:s[1],whiteSpace:"nowrap",display:"inline-block"}}>{label}</span>;}
-function KPI({label,value,sub,color,icon,delta}){return <div style={{background:C.s1,border:"1px solid "+C.border,borderLeft:"3px solid "+color,borderRadius:10,padding:"16px 20px",flex:1,minWidth:140,boxShadow:C.sh}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:10}}><div style={{fontSize:10,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.6}}>{label}</div>{icon&&<div style={{width:28,height:28,borderRadius:7,background:color+"15",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n={icon} size={14} style={{color}}/></div>}</div><div style={{fontSize:24,fontWeight:800,color:C.text,letterSpacing:-.5}}>{value}</div>{sub&&<div style={{fontSize:10,color:C.sec,marginTop:4}}>{sub}</div>}{delta&&<div style={{fontSize:11,fontWeight:600,color:delta.startsWith("+")?C.g:C.r,marginTop:4}}>{delta}</div>}</div>;}
+function KPI({label,value,sub,color,icon,delta,mob}){return <div style={{background:C.s1,border:"1px solid "+C.border,borderLeft:"3px solid "+color,borderRadius:10,padding:mob?"12px 14px":"16px 20px",flex:1,minWidth:mob?0:140,boxShadow:C.sh}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:mob?6:10}}><div style={{fontSize:10,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.6}}>{label}</div>{icon&&<div style={{width:mob?24:28,height:mob?24:28,borderRadius:7,background:color+"15",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n={icon} size={mob?12:14} style={{color}}/></div>}</div><div style={{fontSize:mob?18:24,fontWeight:800,color:C.text,letterSpacing:-.5}}>{value}</div>{sub&&<div style={{fontSize:10,color:C.sec,marginTop:4}}>{sub}</div>}{delta&&<div style={{fontSize:11,fontWeight:600,color:delta.startsWith("+")?C.g:C.r,marginTop:4}}>{delta}</div>}</div>;}
 function CT({active,payload,label}){if(!active||!payload?.length) return null;return <div style={{background:C.s1,border:"1px solid "+C.border,borderRadius:8,padding:"10px 14px",fontSize:12,boxShadow:C.shM}}><div style={{color:C.sec,marginBottom:6,fontWeight:600}}>{label}</div>{payload.map((p,i)=><div key={i} style={{color:p.color||C.p,fontWeight:700,marginBottom:2}}>{p.name}: {typeof p.value==="number"&&p.value>100?"R"+p.value.toLocaleString():p.value}</div>)}</div>;}
 function Card({children,style={}}){return <div style={{background:C.s1,border:"1px solid "+C.border,borderRadius:10,boxShadow:C.sh,...style}}>{children}</div>;}
 function CardHead({title,sub,action,onAction}){return <div style={{padding:"14px 20px",borderBottom:"1px solid "+C.border,display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><div style={{fontSize:13,fontWeight:700,color:C.text}}>{title}</div>{sub&&<div style={{fontSize:11,color:C.sec,marginTop:1}}>{sub}</div>}</div>{action&&<button onClick={onAction} style={{fontSize:11,fontWeight:600,color:C.p,background:"none",border:"none",cursor:"pointer"}}>{action}</button>}</div>;}
 const inp={background:C.s1,border:"1px solid "+C.border,borderRadius:8,padding:"9px 12px",color:C.text,fontSize:13,outline:"none",boxSizing:"border-box",fontFamily:"inherit",width:"100%"};
 
 /* ─── DASHBOARD ──────────────────────────────────────────────────────────── */
-function PageDashBiz({setSection,setBookingPage}){
+function PageDashBiz({setSection,setBookingPage,mob}){
   return <div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14,marginBottom:20}}>
-      <KPI label="Revenue Today" value="R1,230" sub="R6,460 projected" color={C.p} icon="ti-cash"/>
-      <KPI label="Appointments" value="8" sub="1 live · 1 cancelled" color={C.v} icon="ti-calendar"/>
-      <KPI label="Active Clients" value="143" sub="+3 this week" color={C.g} icon="ti-users"/>
-      <KPI label="Pending" value="R2,980" sub="3 awaiting" color={C.a} icon="ti-clock"/>
+    <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(4,1fr)",gap:mob?10:14,marginBottom:20}}>
+      <KPI mob={mob} label="Revenue Today" value="R1,230" sub="R6,460 projected" color={C.p} icon="ti-cash"/>
+      <KPI mob={mob} label="Appointments" value="8" sub="1 live · 1 cancelled" color={C.v} icon="ti-calendar"/>
+      <KPI mob={mob} label="Active Clients" value="143" sub="+3 this week" color={C.g} icon="ti-users"/>
+      <KPI mob={mob} label="Pending" value="R2,980" sub="3 awaiting" color={C.a} icon="ti-clock"/>
     </div>
-    <div style={{display:"grid",gridTemplateColumns:"1fr 290px",gap:14,marginBottom:14}}>
+    <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 290px",gap:14,marginBottom:14}}>
       <Card><CardHead title="Revenue Trend" sub="Last 7 weeks"/>
         <div style={{padding:"12px 20px 8px"}}>
           <ResponsiveContainer width="100%" height={160}>
@@ -260,7 +260,7 @@ function PageDashBiz({setSection,setBookingPage}){
         </div>)}
       </Card>
     </div>
-    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14,marginBottom:14}}>
+    <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr",gap:14,marginBottom:14}}>
       <Card><CardHead title="Today's Schedule" sub="9 May 2026" action="View all" onAction={()=>setSection("appointments")}/>
         {BOOKINGS.slice(0,5).map(b=><div key={b.id} style={{display:"flex",gap:10,alignItems:"center",padding:"9px 20px",borderBottom:"1px solid "+C.border}}>
           <div style={{fontSize:11,fontWeight:600,width:36,color:b.status==="in-progress"?C.p:C.mut}}>{b.time}</div>
@@ -1542,7 +1542,7 @@ export default function App(){
 
   function renderPage(){
     /* Platform */
-    if(section==="dashboard"&&role==="business")return<PageDashBiz setSection={setSection} setBookingPage={setShowBookingPage}/>;
+    if(section==="dashboard"&&role==="business")return<PageDashBiz setSection={setSection} setBookingPage={setShowBookingPage} mob={mob}/>;
     if(section==="dashboard"&&role==="platform")return<PageDashPlatform/>;
     if(section==="bookings")return<PageAppointments appts={appts} setAppts={setAppts} onNew={()=>setShowNewAppt(true)}/>;
     if(section==="clients")return<PageClients/>;
