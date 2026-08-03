@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, createContext, useContext } from "react";
+export const DataCtx = createContext(null);
+const useData = () => useContext(DataCtx) || DEMO_DATA;
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 
 /* ─── Tabler icons ──────────────────────────────────────────────────────── */
@@ -47,7 +49,7 @@ const platData = [{m:"Nov",sub:28,com:7},{m:"Dec",sub:35,com:9},{m:"Jan",sub:44,
 const plData = [{m:"Jan",rev:62400,exp:58200,profit:4200},{m:"Feb",rev:68100,exp:60400,profit:7700},{m:"Mar",rev:74300,exp:63100,profit:11200},{m:"Apr",rev:79800,exp:66500,profit:13300},{m:"May",rev:96720,exp:81600,profit:15120}];
 const payMethods = [{name:"Card",value:58,color:"#0694a2"},{name:"EFT",value:22,color:"#5a67d8"},{name:"PayLink",value:14,color:"#2f855a"},{name:"Cash",value:6,color:"#b7791f"}];
 
-const BOOKINGS = [
+const DEMO_BOOKINGS = [
   {id:1,time:"09:00",client:"Thandi Nkosi",service:"Full Highlights + Blowdry",staff:"Ayesha K.",dur:120,amount:950,status:"completed",av:"TN",paid:true},
   {id:2,time:"09:30",client:"Sarah Mitchell",service:"Classic Manicure",staff:"Precious M.",dur:45,amount:280,status:"completed",av:"SM",paid:true},
   {id:3,time:"10:00",client:"Priya Pillay",service:"Luxury Facial + Massage",staff:"Lindiwe Z.",dur:90,amount:750,status:"in-progress",av:"PP",paid:false},
@@ -57,7 +59,7 @@ const BOOKINGS = [
   {id:7,time:"14:30",client:"Amira Hassan",service:"Lash Extensions",staff:"Lindiwe Z.",dur:90,amount:680,status:"confirmed",av:"AH",paid:false},
   {id:8,time:"16:00",client:"Cara Fourie",service:"Colour + Cut",staff:"Ayesha K.",dur:120,amount:820,status:"cancelled",av:"CF",paid:false},
 ];
-const CLIENTS = [
+const DEMO_CLIENTS = [
   {id:1,name:"Thandi Nkosi",email:"thandi.n@gmail.com",phone:"+27 82 456 7890",visits:28,ltv:14200,last:"Today",tags:["VIP","Regular"],status:"active",av:"TN",notes:"Prefers Ayesha. Allergic to PPD dye. Birthday: 14 Jun.",next:"Today 09:00",joined:"Jan 2024",avg:507},
   {id:2,name:"Sarah Mitchell",email:"sarah.m@icloud.com",phone:"+27 71 234 5678",visits:4,ltv:2100,last:"Today",tags:["New","Nails"],status:"active",av:"SM",notes:"Referred by Thandi. Monthly nail package interest.",next:"Today 09:30",joined:"Apr 2025",avg:525},
   {id:3,name:"Priya Pillay",email:"priya.pillay@workcorp.co.za",phone:"+27 83 987 6543",visits:15,ltv:8900,last:"Today",tags:["Regular","Facial"],status:"active",av:"PP",notes:"Books facials every 3 weeks. Corporate invoice required.",next:"Today 10:00",joined:"Aug 2024",avg:593},
@@ -67,7 +69,7 @@ const CLIENTS = [
   {id:7,name:"Amira Hassan",email:"amira.hassan@gmail.com",phone:"+27 84 666 7788",visits:12,ltv:7200,last:"1 week ago",tags:["Regular","Lashes"],status:"active",av:"AH",notes:"Lash fills every 3 weeks. Prepays.",next:"Today 14:30",joined:"Sep 2024",avg:600},
   {id:8,name:"Cara Fourie",email:"cara.f@gmail.com",phone:"+27 73 222 3344",visits:2,ltv:980,last:"2 months ago",tags:["Inactive"],status:"inactive",av:"CF",notes:"Cancelled today. Send win-back campaign.",next:null,joined:"Feb 2025",avg:490},
 ];
-const TXNS = [
+const DEMO_TXNS = [
   {id:"TXN-2841",date:"Today 09:02",client:"Thandi Nkosi",amount:950,fee:23.75,net:926.25,method:"Card",status:"settled"},
   {id:"TXN-2840",date:"Today 09:31",client:"Sarah Mitchell",amount:280,fee:7.00,net:273.00,method:"Card",status:"settled"},
   {id:"TXN-2839",date:"Today 09:55",client:"Priya Pillay",amount:750,fee:18.75,net:731.25,method:"PayLink",status:"pending"},
@@ -76,25 +78,25 @@ const TXNS = [
   {id:"TXN-2836",date:"2 days ago",client:"Amira Hassan",amount:680,fee:17.00,net:663.00,method:"Card",status:"settled"},
   {id:"TXN-2835",date:"2 days ago",client:"Keitumetse M.",amount:380,fee:9.50,net:370.50,method:"Card",status:"refunded"},
 ];
-const BIZZES = [
+const DEMO_BIZZES = [
   {id:1,name:"Glow Beauty Studio",plan:"Growth",staff:5,rev:84320,com:2108,status:"active",loc:"Johannesburg"},
   {id:2,name:"The Nail Bar",plan:"Starter",staff:2,rev:28400,com:994,status:"active",loc:"Cape Town"},
   {id:3,name:"Serenity Wellness Spa",plan:"Professional",staff:12,rev:192000,com:2880,status:"active",loc:"Sandton"},
   {id:4,name:"Cuts & Curls",plan:"Starter",staff:3,rev:31200,com:1092,status:"active",loc:"Pretoria"},
   {id:5,name:"Pure Skin Clinic",plan:"Growth",staff:6,rev:95600,com:2390,status:"trial",loc:"Durban"},
 ];
-const INIT_CONVOS = [
+const DEMO_INIT_CONVOS = [
   {id:1,name:"Thandi Nkosi",av:"TN",preview:"Thank you! See you at 9am",time:"08:42",unread:0,msgs:[{from:"client",text:"Hi, I want to book a haircut for tomorrow please?",time:"08:30"},{from:"bot",text:"Hi Thandi! Shall I send you a booking link for Ayesha?",time:"08:30"},{from:"client",text:"Yes please!",time:"08:31"},{from:"bot",text:"Book here: glow.flowdesk.co/book?ref=wa",time:"08:31",isLink:true},{from:"client",text:"Done! I booked for 9am tomorrow",time:"08:41"},{from:"bot",text:"Confirmed! 9am with Ayesha. R200 deposit received.",time:"08:41"},{from:"client",text:"Thank you! See you at 9am",time:"08:42"}]},
   {id:2,name:"Zintle Mabunda",av:"ZM",preview:"What are your prices for balayage?",time:"10:15",unread:2,msgs:[{from:"client",text:"Hello! What are your prices for balayage?",time:"10:14"},{from:"bot",text:"Balayage from R900 (short) to R1,800 (long). Want to book?",time:"10:14"},{from:"client",text:"What are your prices for balayage?",time:"10:15"}]},
   {id:3,name:"Priya Pillay",av:"PP",preview:"Payment link received, paying now",time:"09:58",unread:0,msgs:[{from:"bot",text:"Hi Priya! Your balance for today is R750.",time:"09:55"},{from:"bot",text:"pay.flowdesk.co/ref/PP-750-0509",time:"09:55",isLink:true},{from:"client",text:"Payment link received, paying now",time:"09:58"},{from:"bot",text:"Payment confirmed! See you at 10:00!",time:"09:59"}]},
 ];
-const STAFF = [
+const DEMO_STAFF = [
   {id:1,name:"Ayesha K.",role:"Senior Stylist",appts:3,rev:3170,rating:4.9,av:"AK",color:"#0694a2",days:["Mon","Tue","Wed","Thu","Fri"],hours:{s:"09:00",e:"17:00"}},
   {id:2,name:"Precious M.",role:"Nail Technician",appts:2,rev:700,rating:4.8,av:"PM",color:"#5a67d8",days:["Mon","Tue","Wed","Fri","Sat"],hours:{s:"09:00",e:"17:00"}},
   {id:3,name:"Lindiwe Z.",role:"Beauty Therapist",appts:2,rev:1430,rating:4.9,av:"LZ",color:"#2f855a",days:["Tue","Wed","Thu","Fri","Sat"],hours:{s:"09:00",e:"17:00"}},
   {id:4,name:"Thabo S.",role:"Stylist",appts:1,rev:380,rating:4.7,av:"TS",color:"#b7791f",days:["Mon","Wed","Thu","Fri"],hours:{s:"10:00",e:"18:00"}},
 ];
-const SERVICES = [
+const DEMO_SERVICES = [
   {id:1,name:"Full Highlights + Blowdry",cat:"Hair",icon:"ti-scissors",dur:120,price:950,deposit:200,color:"#0694a2",buffer:15,staffIds:[1]},
   {id:2,name:"Balayage Full",cat:"Hair",icon:"ti-scissors",dur:180,price:1400,deposit:300,color:"#0694a2",buffer:15,staffIds:[1]},
   {id:3,name:"Colour + Cut",cat:"Hair",icon:"ti-scissors",dur:120,price:820,deposit:200,color:"#0694a2",buffer:15,staffIds:[1,4]},
@@ -106,7 +108,7 @@ const SERVICES = [
 ];
 const WEEK_DAYS = ["Mon 11","Tue 12","Wed 13","Thu 14","Fri 15","Sat 16","Sun 17"];
 const BOOKED_SLOTS = {10:["09:30","11:00","14:00"],11:["10:00","13:30","15:00"],12:["09:00","11:30","14:30"],14:["10:30","13:00","15:30"],15:["09:30","12:00","14:00"]};
-const INIT_APPTS = [
+const DEMO_INIT_APPTS = [
   {id:1,day:"Mon 11",start:540,dur:120,client:"Thandi Nkosi",serviceId:1,staffId:1,status:"confirmed",paid:true,amount:950},
   {id:2,day:"Mon 11",start:570,dur:45,client:"Sarah Mitchell",serviceId:5,staffId:2,status:"confirmed",paid:true,amount:280},
   {id:3,day:"Tue 12",start:600,dur:90,client:"Priya Pillay",serviceId:7,staffId:3,status:"in-progress",paid:false,amount:750},
@@ -117,7 +119,7 @@ const INIT_APPTS = [
   {id:8,day:"Fri 15",start:540,dur:120,client:"Thandi Nkosi",serviceId:1,staffId:1,status:"confirmed",paid:false,amount:950},
   {id:9,day:"Sat 16",start:600,dur:90,client:"Priya Pillay",serviceId:7,staffId:3,status:"confirmed",paid:false,amount:750},
 ];
-const ACC_ACCOUNTS = [
+const DEMO_ACC_ACCOUNTS = [
   {id:"1000",name:"Cash — FNB Business",type:"Asset",cat:"Current Assets",dr:48250,cr:0},
   {id:"1100",name:"Accounts Receivable",type:"Asset",cat:"Current Assets",dr:12400,cr:0},
   {id:"1200",name:"Inventory",type:"Asset",cat:"Current Assets",dr:8500,cr:0},
@@ -137,7 +139,7 @@ const ACC_ACCOUNTS = [
   {id:"5400",name:"Utilities",type:"Expense",cat:"Expenses",dr:2100,cr:0},
   {id:"5500",name:"Depreciation",type:"Expense",cat:"Expenses",dr:1500,cr:0},
 ];
-const JOURNAL = [
+const DEMO_JOURNAL = [
   {id:"JE-0081",date:"2026-05-09",desc:"Service revenue — Thandi Nkosi",dr:"1100",cr:"4000",amount:950,ref:"INV-0040"},
   {id:"JE-0082",date:"2026-05-09",desc:"Payment received — Thandi Nkosi",dr:"1000",cr:"1100",amount:950,ref:"TXN-2841"},
   {id:"JE-0083",date:"2026-05-09",desc:"Service revenue — Sarah Mitchell",dr:"1100",cr:"4000",amount:280,ref:"INV-0036"},
@@ -147,7 +149,7 @@ const JOURNAL = [
   {id:"JE-0087",date:"2026-05-05",desc:"Inventory purchase",dr:"1200",cr:"2000",amount:3400,ref:"PO-0022"},
   {id:"JE-0088",date:"2026-05-08",desc:"Marketing — Instagram ads",dr:"5300",cr:"1000",amount:800,ref:"MKT-012"},
 ];
-const BANK_STMT = [
+const DEMO_BANK_STMT = [
   {id:"B001",date:"2026-05-09",desc:"Card payment — Thandi N",amount:950,type:"CR",matched:false},
   {id:"B002",date:"2026-05-09",desc:"Card payment — Sarah M",amount:280,type:"CR",matched:false},
   {id:"B003",date:"2026-05-08",desc:"Debit — Instagram ads",amount:800,type:"DR",matched:false},
@@ -156,7 +158,7 @@ const BANK_STMT = [
   {id:"B006",date:"2026-05-01",desc:"Debit order — rent",amount:6000,type:"DR",matched:false},
   {id:"B007",date:"2026-05-09",desc:"Bank interest earned",amount:350,type:"CR",matched:false},
 ];
-const BOOK_LEDGER = [
+const DEMO_BOOK_LEDGER = [
   {id:"L001",date:"2026-05-09",desc:"Payment received — Thandi",amount:950,type:"CR",matched:false},
   {id:"L002",date:"2026-05-09",desc:"Payment received — Sarah",amount:280,type:"CR",matched:false},
   {id:"L003",date:"2026-05-08",desc:"Marketing — Instagram",amount:800,type:"DR",matched:false},
@@ -165,7 +167,7 @@ const BOOK_LEDGER = [
   {id:"L006",date:"2026-05-01",desc:"Rent — May 2026",amount:6000,type:"DR",matched:false},
   {id:"L007",date:"2026-05-09",desc:"PayLink — Priya Pillay (transit)",amount:870,type:"CR",matched:false},
 ];
-const INIT_INVOICES = [
+const DEMO_INIT_INVOICES = [
   {id:"INV-0041",client:"Priya Pillay",av:"PP",email:"priya.pillay@workcorp.co.za",address:"22 Commerce Park, Sandton",date:"2026-05-09",due:"2026-05-23",items:[{desc:"Luxury Facial + Massage",qty:1,rate:750},{desc:"Aromatherapy add-on",qty:1,rate:120}],taxPct:15,notes:"Corporate — PO #4421",status:"sent"},
   {id:"INV-0040",client:"Thandi Nkosi",av:"TN",email:"thandi.n@gmail.com",address:"14 Rosebank Ave, Johannesburg",date:"2026-05-07",due:"2026-05-21",items:[{desc:"Full Highlights + Blowdry",qty:1,rate:950}],taxPct:15,notes:"",status:"paid"},
   {id:"INV-0039",client:"Jessica van der Berg",av:"JV",email:"jess.vdb@gmail.com",address:"8 Oak Street, Bryanston",date:"2026-04-28",due:"2026-05-12",items:[{desc:"Gel Nails",qty:1,rate:280},{desc:"Nail Art",qty:1,rate:140}],taxPct:15,notes:"",status:"overdue"},
@@ -179,7 +181,7 @@ const INVOICE_CLIENTS = [
   {name:"Amira Hassan",av:"AH",email:"amira.hassan@gmail.com",address:"55 Rivonia Rd, Sandton"},
   {name:"Nomsa Dlamini",av:"ND",email:"nomsa.d@gmail.com",address:"7 Main Reef Rd, Johannesburg"},
 ];
-const BOOK_SERVICES_PUB = [
+const DEMO_BOOK_SERVICES_PUB = [
   {id:1,name:"Full Highlights + Blowdry",cat:"Hair",icon:"ti-scissors",dur:120,price:950,desc:"Complete colour transformation with a professional blowdry finish."},
   {id:2,name:"Balayage Full",cat:"Hair",icon:"ti-scissors",dur:180,price:1400,desc:"Hand-painted colour for a natural, sun-kissed look."},
   {id:3,name:"Colour + Cut",cat:"Hair",icon:"ti-scissors",dur:120,price:820,desc:"Full colour service with precision cut and blowdry."},
@@ -188,7 +190,7 @@ const BOOK_SERVICES_PUB = [
   {id:6,name:"Luxury Facial + Massage",cat:"Skin",icon:"ti-heart",dur:90,price:750,desc:"Deep cleanse, exfoliation, mask and relaxing face massage."},
   {id:7,name:"Lash Extensions",cat:"Lashes",icon:"ti-eye",dur:90,price:680,desc:"Classic full set for a natural look."},
 ];
-const BOOK_STAFF_PUB = [
+const DEMO_BOOK_STAFF_PUB = [
   {id:0,name:"No preference",role:"First available",av:"?"},
   {id:1,name:"Ayesha K.",role:"Senior Stylist",av:"AK"},
   {id:2,name:"Precious M.",role:"Nail Technician",av:"PM"},
@@ -198,6 +200,143 @@ const BOOK_STAFF_PUB = [
 function calcInv(inv){const sub=inv.items.reduce((a,it)=>a+(it.qty||1)*it.rate,0);const tax=Math.round(sub*(inv.taxPct||15)/100*100)/100;return{subtotal:sub,tax,total:Math.round((sub+tax)*100)/100};}
 function minToTime(m){const h=Math.floor(m/60);const mn=m%60;return(h<10?"0":"")+h+":"+(mn===0?"00":"30");}
 function timeToMin(t){const[h,m]=t.split(":").map(Number);return h*60+m;}
+
+
+
+/* ═══════════ SHARED UI LIBRARY (Wave + Sage + Acuity patterns) ═══════════ */
+
+/* Sage: sortable / filterable / inline-editable data table */
+function useSortable(rows, initialKey=null){
+  const [sort,setSort]=useState({key:initialKey,dir:"asc"});
+  const toggle=k=>setSort(s=>s.key===k?{key:k,dir:s.dir==="asc"?"desc":"asc"}:{key:k,dir:"asc"});
+  const sorted=[...rows].sort((a,b)=>{
+    if(!sort.key) return 0;
+    const x=a[sort.key],y=b[sort.key];
+    if(x==null) return 1; if(y==null) return -1;
+    const n = typeof x==="number"&&typeof y==="number" ? x-y : String(x).localeCompare(String(y));
+    return sort.dir==="asc"?n:-n;
+  });
+  return {sorted,sort,toggle};
+}
+
+function SortHeader({col,sort,toggle}){
+  const active=sort.key===col.key;
+  return <div onClick={()=>col.sortable!==false&&toggle(col.key)}
+    style={{fontSize:9,fontWeight:700,color:active?C.p:C.sec,textTransform:"uppercase",
+      letterSpacing:.4,cursor:col.sortable!==false?"pointer":"default",userSelect:"none",
+      display:"flex",alignItems:"center",gap:3,justifyContent:col.align==="right"?"flex-end":"flex-start"}}>
+    {col.label}
+    {col.sortable!==false&&<Ic n={active?(sort.dir==="asc"?"ti-caret-up-filled":"ti-caret-down-filled"):"ti-selector"}
+      size={9} style={{color:active?C.p:C.mut,opacity:active?1:.5}}/>}
+  </div>;
+}
+
+/* Wave: click a cell, type, press Enter */
+function EditCell({value,onSave,type="text",align="left",prefix=""}){
+  const [editing,setEditing]=useState(false);
+  const [val,setVal]=useState(value);
+  useEffect(()=>{setVal(value)},[value]);
+  function commit(){ setEditing(false); if(val!==value) onSave(type==="number"?Number(val):val); }
+  if(editing) return <input autoFocus value={val} type={type}
+    onChange={e=>setVal(e.target.value)} onBlur={commit}
+    onKeyDown={e=>{if(e.key==="Enter")commit(); if(e.key==="Escape"){setVal(value);setEditing(false);}}}
+    style={{width:"100%",fontSize:12,padding:"4px 6px",border:"1.5px solid "+C.p,borderRadius:5,
+      outline:"none",textAlign:align,boxSizing:"border-box",fontFamily:"inherit"}}/>;
+  return <div onClick={()=>setEditing(true)} title="Click to edit"
+    style={{fontSize:12,color:C.text,textAlign:align,cursor:"text",padding:"4px 6px",
+      borderRadius:5,border:"1.5px solid transparent"}}
+    onMouseEnter={e=>{e.currentTarget.style.border="1.5px dashed "+C.border;e.currentTarget.style.background=C.s2;}}
+    onMouseLeave={e=>{e.currentTarget.style.border="1.5px solid transparent";e.currentTarget.style.background="transparent";}}>
+    {prefix}{value}
+  </div>;
+}
+
+/* Sage: generic table with toolbar */
+function DataTable({columns,rows,onEdit,onRowClick,selectedId,mob,emptyText="Nothing here yet"}){
+  const {sorted,sort,toggle}=useSortable(rows,columns[0]?.key);
+  const grid=columns.map(c=>c.width||"1fr").join(" ");
+  if(!rows.length) return <div style={{padding:"32px 18px",textAlign:"center",color:C.sec,fontSize:13}}>{emptyText}</div>;
+  if(mob) return <div>{sorted.map((r,i)=>
+    <div key={r.id||i} onClick={()=>onRowClick&&onRowClick(r)}
+      style={{padding:"12px 14px",borderTop:i?"1px solid "+C.border:"none",cursor:onRowClick?"pointer":"default"}}>
+      {columns.slice(0,4).map(c=>
+        <div key={c.key} style={{display:"flex",justifyContent:"space-between",padding:"2px 0"}}>
+          <span style={{fontSize:11,color:C.sec}}>{c.label}</span>
+          <span style={{fontSize:12,fontWeight:c.primary?700:400,color:C.text}}>
+            {c.render?c.render(r):r[c.key]}</span>
+        </div>)}
+    </div>)}</div>;
+  return <div>
+    <div style={{display:"grid",gridTemplateColumns:grid,gap:8,padding:"8px 18px",
+      background:C.s2,borderBottom:"1px solid "+C.border}}>
+      {columns.map(c=><SortHeader key={c.key} col={c} sort={sort} toggle={toggle}/>)}
+    </div>
+    {sorted.map((r,i)=>
+      <div key={r.id||i} onClick={()=>onRowClick&&onRowClick(r)}
+        style={{display:"grid",gridTemplateColumns:grid,gap:8,padding:"7px 18px",
+          borderTop:i?"1px solid "+C.border:"none",alignItems:"center",
+          cursor:onRowClick?"pointer":"default",
+          background:selectedId&&selectedId===r.id?C.pBg:"transparent"}}>
+        {columns.map(c=><div key={c.key} onClick={e=>c.editable&&e.stopPropagation()}>
+          {c.editable&&onEdit
+            ? <EditCell value={r[c.key]} type={c.type} align={c.align} prefix={c.prefix||""}
+                onSave={v=>onEdit(r,c.key,v)}/>
+            : <div style={{fontSize:12,color:c.muted?C.sec:C.text,fontWeight:c.primary?600:400,
+                textAlign:c.align||"left",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+                {c.render?c.render(r):r[c.key]}</div>}
+        </div>)}
+      </div>)}
+  </div>;
+}
+
+/* Sage: search + filter chips toolbar */
+function Toolbar({search,setSearch,filters,active,setActive,action,onAction,placeholder="Search…"}){
+  return <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap",alignItems:"center"}}>
+    <div style={{flex:1,minWidth:180,background:C.s1,border:"1px solid "+C.border,borderRadius:8,
+      padding:"8px 12px",display:"flex",alignItems:"center",gap:8,boxShadow:C.sh}}>
+      <Ic n="ti-search" size={13} style={{color:C.mut}}/>
+      <input value={search} onChange={e=>setSearch(e.target.value)} placeholder={placeholder}
+        style={{background:"none",border:"none",outline:"none",color:C.text,fontSize:12,width:"100%"}}/>
+    </div>
+    {(filters||[]).map(f=><button key={f} onClick={()=>setActive(f)}
+      style={{padding:"7px 13px",borderRadius:20,border:"1px solid "+(active===f?C.p:C.border),
+        background:active===f?C.p:C.s1,color:active===f?"#fff":C.sec,fontSize:12,
+        fontWeight:active===f?600:400,cursor:"pointer",boxShadow:C.sh}}>{f}</button>)}
+    {action&&<button onClick={onAction} style={{display:"flex",alignItems:"center",gap:6,
+      padding:"8px 16px",borderRadius:8,background:C.p,border:"none",color:"#fff",fontSize:12,
+      fontWeight:600,cursor:"pointer",boxShadow:"0 2px 6px "+C.p+"40",whiteSpace:"nowrap"}}>
+      <Ic n="ti-plus" size={13} style={{color:"#fff"}}/>{action}</button>}
+  </div>;
+}
+
+/* Sage: slide-over detail drawer */
+function Drawer({open,onClose,title,subtitle,children,accent=C.p,mob}){
+  if(!open) return null;
+  return <div onClick={onClose} style={{position:"absolute",inset:0,background:"rgba(0,0,0,.25)",
+    zIndex:80,display:"flex",justifyContent:"flex-end"}}>
+    <div onClick={e=>e.stopPropagation()} style={{width:mob?"100%":380,background:"#fff",
+      height:"100%",overflowY:"auto",boxShadow:"-8px 0 24px rgba(0,0,0,.12)",
+      animation:"fdslide .18s ease-out"}}>
+      <div style={{padding:"16px 20px",borderBottom:"1px solid "+C.border,
+        background:accent+"12",display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+        <div><div style={{fontSize:15,fontWeight:800,color:C.text}}>{title}</div>
+          {subtitle&&<div style={{fontSize:11,color:C.sec,marginTop:2}}>{subtitle}</div>}</div>
+        <button onClick={onClose} style={{background:"none",border:"none",cursor:"pointer",padding:4}}>
+          <Ic n="ti-x" size={18} style={{color:C.sec}}/></button>
+      </div>
+      <div style={{padding:"16px 20px"}}>{children}</div>
+      <style>{"@keyframes fdslide{from{transform:translateX(100%)}to{transform:translateX(0)}}"}</style>
+    </div>
+  </div>;
+}
+
+function DrawerRow({label,value,color}){
+  return <div style={{display:"flex",justifyContent:"space-between",gap:12,fontSize:12,
+    padding:"7px 0",borderBottom:"1px solid "+C.border}}>
+    <span style={{color:C.sec}}>{label}</span>
+    <span style={{color:color||C.text,fontWeight:600,textAlign:"right"}}>{value}</span>
+  </div>;
+}
 
 /* ─── Nav structure ──────────────────────────────────────────────────────── */
 const NAV_GROUPS = [
@@ -232,6 +371,7 @@ const inp={background:C.s1,border:"1px solid "+C.border,borderRadius:8,padding:"
 
 /* ─── DASHBOARD ──────────────────────────────────────────────────────────── */
 function PageDashBiz({setSection,setBookingPage,mob}){
+  const D=useData();
   return <div>
     <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(4,1fr)",gap:mob?10:14,marginBottom:20}}>
       <KPI mob={mob} label="Revenue Today" value="R1,230" sub="R6,460 projected" color={C.p} icon="ti-cash"/>
@@ -254,7 +394,7 @@ function PageDashBiz({setSection,setBookingPage,mob}){
         </div>
       </Card>
       <Card><CardHead title="Staff Today"/>
-        {STAFF.map(s=><div key={s.name} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 20px",borderBottom:"1px solid "+C.border}}>
+        {D.staff.map(s=><div key={s.name} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 20px",borderBottom:"1px solid "+C.border}}>
           <Av i={s.av} size={30}/><div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:C.text}}>{s.name}</div><div style={{fontSize:10,color:C.sec}}>{s.appts} appts · R{s.rev.toLocaleString()}</div></div>
           <div style={{fontSize:11,fontWeight:700,color:C.a}}>★{s.rating}</div>
         </div>)}
@@ -262,7 +402,7 @@ function PageDashBiz({setSection,setBookingPage,mob}){
     </div>
     <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr",gap:14,marginBottom:14}}>
       <Card><CardHead title="Today's Schedule" sub="9 May 2026" action="View all" onAction={()=>setSection("appointments")}/>
-        {BOOKINGS.slice(0,5).map(b=><div key={b.id} style={{display:"flex",gap:10,alignItems:"center",padding:"9px 20px",borderBottom:"1px solid "+C.border}}>
+        {D.bookings.slice(0,5).map(b=><div key={b.id} style={{display:"flex",gap:10,alignItems:"center",padding:"9px 20px",borderBottom:"1px solid "+C.border}}>
           <div style={{fontSize:11,fontWeight:600,width:36,color:b.status==="in-progress"?C.p:C.mut}}>{b.time}</div>
           <Av i={b.av} size={28}/><div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{b.client}</div><div style={{fontSize:10,color:C.sec,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{b.service}</div></div>
           <Tag label={b.status}/>
@@ -291,7 +431,8 @@ function PageDashBiz({setSection,setBookingPage,mob}){
   </div>;
 }
 function PageDashPlatform(){
-  const totRev=BIZZES.reduce((a,b)=>a+b.rev,0),totCom=BIZZES.reduce((a,b)=>a+b.com,0);
+  const D=useData();
+  const totRev=D.businesses.reduce((a,b)=>a+b.rev,0),totCom=D.businesses.reduce((a,b)=>a+b.com,0);
   return <div>
     <div style={{background:C.pBg,border:"1px solid "+C.pL+"60",borderRadius:8,padding:"10px 16px",marginBottom:16,display:"flex",gap:8,alignItems:"center"}}>
       <Ic n="ti-crown" size={15} style={{color:C.p}}/><span style={{fontSize:12,color:C.p,fontWeight:600}}>Platform Owner View — all businesses, subscriptions and commission earnings</span>
@@ -330,7 +471,7 @@ function PageDashPlatform(){
     <Card><CardHead title="All Businesses"/>
       <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
         <thead><tr style={{background:C.s2}}>{["Business","Location","Plan","Revenue","Commission","Status"].map(h=><th key={h} style={{padding:"9px 16px",textAlign:"left",color:C.sec,fontWeight:700,fontSize:10,textTransform:"uppercase",letterSpacing:.4}}>{h}</th>)}</tr></thead>
-        <tbody>{BIZZES.map(b=><tr key={b.id} style={{borderTop:"1px solid "+C.border}}>
+        <tbody>{D.businesses.map(b=><tr key={b.id} style={{borderTop:"1px solid "+C.border}}>
           <td style={{padding:"11px 16px",color:C.text,fontWeight:600}}>{b.name}</td>
           <td style={{padding:"11px 16px",color:C.sec}}>{b.loc}</td>
           <td style={{padding:"11px 16px"}}><Tag label={b.plan}/></td>
@@ -349,41 +490,114 @@ function PageDashPlatform(){
 }
 
 /* ─── CALENDAR ───────────────────────────────────────────────────────────── */
-function WeekCalendar({appts,onSlot,onAppt}){
+function WeekCalendar({appts,onSlot,onAppt,onMove}){
+  const D=useData();
   const [hov,setHov]=useState(null);
+  const [drag,setDrag]=useState(null);      // {id,dur,client,color,offsetY}
+  const [ghost,setGhost]=useState(null);    // {day,min}
   const SH=40,STA=8,END=19,TOT=(END-STA)*SH;
-  return <div style={{overflowX:"auto"}}>
-    <div style={{minWidth:900}}>
-      <div style={{display:"grid",gridTemplateColumns:"64px repeat(7,1fr)",borderBottom:"2px solid "+C.border,background:C.s1}}>
-        <div/>{WEEK_DAYS.map(d=><div key={d} style={{padding:"12px 8px",borderLeft:"1px solid "+C.border,textAlign:"center"}}>
-          <div style={{fontSize:10,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.5}}>{d.split(" ")[0]}</div>
-          <div style={{fontSize:20,fontWeight:600,color:C.text,lineHeight:1,marginTop:2}}>{d.split(" ")[1]}</div>
+  const services=D.services||[], staff=D.staff||[];
+  const snap=y=>Math.max(0,Math.min((END-STA)*60-30, Math.round((y/SH)*60/30)*30));
+
+  function startDrag(e,a){
+    e.stopPropagation(); e.preventDefault();
+    const svc=services.find(s=>s.id===a.serviceId)||{};
+    const st=staff.find(s=>s.id===a.staffId)||{};
+    setDrag({id:a.id,dur:a.dur,client:a.client,service:svc.name,color:st.color||C.p});
+  }
+  function overDay(e,day){
+    const r=e.currentTarget.getBoundingClientRect();
+    const min=STA*60+snap(e.clientY-r.top);
+    if(drag) setGhost({day,min}); else setHov({day,min});
+  }
+  function drop(day){
+    if(drag&&ghost&&onMove){ onMove(drag.id,ghost.day,ghost.min); }
+    setDrag(null); setGhost(null);
+  }
+
+  return <div style={{overflowX:"auto"}} onMouseUp={()=>{setDrag(null);setGhost(null);}}>
+    <div style={{minWidth:820,userSelect:drag?"none":"auto"}}>
+      {/* staff legend — Acuity */}
+      <div style={{display:"flex",gap:14,padding:"0 0 10px 58px",flexWrap:"wrap"}}>
+        {staff.map(s=><div key={s.id} style={{display:"flex",alignItems:"center",gap:5}}>
+          <div style={{width:10,height:10,borderRadius:3,background:s.color}}/>
+          <span style={{fontSize:10,color:C.sec,fontWeight:600}}>{s.name}</span>
+        </div>)}
+        {drag&&<span style={{fontSize:10,color:C.p,fontWeight:700,marginLeft:"auto"}}>
+          Drop to reschedule · release to cancel</span>}
+      </div>
+
+      <div style={{display:"grid",gridTemplateColumns:"56px repeat(7,1fr)",
+        borderBottom:"2px solid "+C.border,background:C.s1}}>
+        <div/>
+        {WEEK_DAYS.map(d=><div key={d} style={{padding:"9px 6px",borderLeft:"1px solid "+C.border,
+          textAlign:"center"}}>
+          <div style={{fontSize:10,fontWeight:700,color:C.sec,textTransform:"uppercase",
+            letterSpacing:.5}}>{d.split(" ")[0]}</div>
+          <div style={{fontSize:18,fontWeight:500,color:C.text,lineHeight:1.1}}>{d.split(" ")[1]}</div>
         </div>)}
       </div>
+
       <div style={{position:"relative",background:C.s1}}>
-        {Array.from({length:END-STA+1}).map((_,i)=><div key={i} style={{position:"absolute",top:i*SH,left:0,right:0,borderTop:"1px solid "+C.border}}>
-          <span style={{position:"absolute",left:4,top:-9,fontSize:9,color:C.mut,width:56,textAlign:"right"}}>{((STA+i)<10?"0":(STA+i))+":00"}</span>
-        </div>)}
-        <div style={{display:"grid",gridTemplateColumns:"64px repeat(7,1fr)",height:TOT}}>
+        {Array.from({length:END-STA+1}).map((_,i)=>
+          <div key={i} style={{position:"absolute",top:i*SH,left:0,right:0,
+            borderTop:"1px solid "+C.border,zIndex:0}}>
+            <span style={{position:"absolute",left:2,top:-8,fontSize:9,color:C.mut,
+              width:48,textAlign:"right"}}>{String(STA+i).padStart(2,"0")}:00</span>
+          </div>)}
+
+        <div style={{display:"grid",gridTemplateColumns:"56px repeat(7,1fr)",height:TOT}}>
           <div/>
           {WEEK_DAYS.map(day=>{
-            const dayA=appts.filter(a=>a.day===day);
-            return <div key={day} style={{position:"relative",borderLeft:"1px solid "+C.border,cursor:"crosshair"}}
-              onClick={e=>{const r=e.currentTarget.getBoundingClientRect();const y=e.clientY-r.top;const m=Math.round((y/SH)*60/30)*30;onSlot(day,(STA*60)+m);}}
-              onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();const y=e.clientY-r.top;const m=Math.round((y/SH)*60/30)*30;setHov({day,min:(STA*60)+m});}}
-              onMouseLeave={()=>setHov(null)}>
-              {hov?.day===day&&<div style={{position:"absolute",left:2,right:2,top:((hov.min-STA*60)/60)*SH,height:SH/2,background:C.pDim,borderRadius:6,border:"1px dashed "+C.p,zIndex:1,pointerEvents:"none",display:"flex",alignItems:"center",paddingLeft:8}}><span style={{fontSize:9,color:C.p,fontWeight:600}}>{minToTime(hov.min)}</span></div>}
-              {dayA.map(a=>{
-                const sv=SERVICES.find(s=>s.id===a.serviceId)||{};
-                const st=STAFF.find(s=>s.id===a.staffId)||{};
-                const top=((a.start-STA*60)/60)*SH;
-                const ht=Math.max((a.dur/60)*SH-4,20);
+            const dayAppts=appts.filter(a=>a.day===day);
+            return <div key={day}
+              onMouseMove={e=>overDay(e,day)}
+              onMouseLeave={()=>!drag&&setHov(null)}
+              onMouseUp={()=>drop(day)}
+              onClick={e=>{ if(drag) return;
+                const r=e.currentTarget.getBoundingClientRect();
+                onSlot&&onSlot(day,STA*60+snap(e.clientY-r.top)); }}
+              style={{position:"relative",borderLeft:"1px solid "+C.border,cursor:drag?"grabbing":"pointer"}}>
+
+              {/* hover slot preview */}
+              {!drag&&hov&&hov.day===day&&
+                <div style={{position:"absolute",left:2,right:2,top:((hov.min-STA*60)/60)*SH,
+                  height:SH/2,background:C.pDim,borderRadius:6,border:"1px dashed "+C.p,
+                  zIndex:1,pointerEvents:"none",display:"flex",alignItems:"center",paddingLeft:8}}>
+                  <span style={{fontSize:9,color:C.p,fontWeight:700}}>{minToTime(hov.min)}</span>
+                </div>}
+
+              {/* drag ghost */}
+              {drag&&ghost&&ghost.day===day&&
+                <div style={{position:"absolute",left:2,right:2,top:((ghost.min-STA*60)/60)*SH,
+                  height:Math.max((drag.dur/60)*SH-3,20),background:drag.color+"30",
+                  border:"2px dashed "+drag.color,borderRadius:7,zIndex:6,pointerEvents:"none",
+                  padding:"3px 6px"}}>
+                  <div style={{fontSize:9,fontWeight:800,color:drag.color}}>{minToTime(ghost.min)}</div>
+                  <div style={{fontSize:8,color:drag.color}}>{drag.client}</div>
+                </div>}
+
+              {dayAppts.map(a=>{
+                const svc=services.find(s=>s.id===a.serviceId)||{};
+                const st=staff.find(s=>s.id===a.staffId)||{};
                 const col=st.color||C.p;
-                return <div key={a.id} onClick={e=>{e.stopPropagation();onAppt(a);}}
-                  style={{position:"absolute",left:2,right:2,top:top+2,height:ht,background:col+"18",border:"1.5px solid "+col+"50",borderLeft:"3px solid "+col,borderRadius:7,padding:"4px 6px",cursor:"pointer",zIndex:2,overflow:"hidden"}}>
-                  <div style={{fontSize:10,fontWeight:700,color:col,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{a.client}</div>
-                  {ht>30&&<div style={{fontSize:9,color:col+"aa",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{sv.name}</div>}
-                  {ht>44&&<div style={{fontSize:9,color:C.sec}}>{st.name} · {minToTime(a.start)}</div>}
+                const top=((a.start-STA*60)/60)*SH;
+                const h=Math.max((a.dur/60)*SH-3,20);
+                const dragging=drag&&drag.id===a.id;
+                return <div key={a.id}
+                  onMouseDown={e=>startDrag(e,a)}
+                  onClick={e=>{e.stopPropagation(); if(!drag) onAppt&&onAppt(a);}}
+                  title="Drag to reschedule"
+                  style={{position:"absolute",left:2,right:2,top:top+2,height:h,
+                    background:col+"1a",border:"1.5px solid "+col+"55",borderLeft:"3px solid "+col,
+                    borderRadius:7,padding:"3px 6px",cursor:"grab",zIndex:dragging?2:3,
+                    overflow:"hidden",opacity:dragging?.35:1,
+                    boxShadow:dragging?"none":"0 1px 2px rgba(0,0,0,.05)"}}>
+                  <div style={{fontSize:9,fontWeight:700,color:col,lineHeight:1.3,
+                    overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{a.client}</div>
+                  {h>30&&<div style={{fontSize:8,color:col+"cc",overflow:"hidden",
+                    textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{svc.name}</div>}
+                  {h>44&&<div style={{fontSize:8,color:C.sec}}>{minToTime(a.start)}</div>}
                 </div>;
               })}
             </div>;
@@ -394,6 +608,7 @@ function WeekCalendar({appts,onSlot,onAppt}){
   </div>;
 }
 function PageCalendar({appts,setAppts,showNewAppt,setShowNewAppt,setNewSlot}){
+  const D=useData();
   const [selAppt,setSelAppt]=useState(null);
   const [status,setStatus]=useState("");
   function handleAppt(a){setSelAppt(a);setStatus(a.status);}
@@ -402,7 +617,7 @@ function PageCalendar({appts,setAppts,showNewAppt,setShowNewAppt,setNewSlot}){
       <div style={{display:"flex",gap:10,padding:"12px 20px",borderBottom:"1px solid "+C.border,alignItems:"center",background:C.s1}}>
         <div style={{flex:1,fontSize:13,fontWeight:600,color:C.text}}>Week of 11–17 May 2026</div>
         <div style={{display:"flex",gap:4,fontSize:12,color:C.sec}}>
-          {STAFF.map(s=><div key={s.id} style={{display:"flex",alignItems:"center",gap:5,padding:"4px 10px",borderRadius:20,background:s.color+"12",border:"1px solid "+s.color+"30"}}>
+          {D.staff.map(s=><div key={s.id} style={{display:"flex",alignItems:"center",gap:5,padding:"4px 10px",borderRadius:20,background:s.color+"12",border:"1px solid "+s.color+"30"}}>
             <div style={{width:8,height:8,borderRadius:"50%",background:s.color}}/><span style={{fontSize:10,color:s.color,fontWeight:600}}>{s.name.split(" ")[0]}</span>
           </div>)}
         </div>
@@ -410,15 +625,15 @@ function PageCalendar({appts,setAppts,showNewAppt,setShowNewAppt,setNewSlot}){
           <Ic n="ti-plus" size={14} style={{color:"#fff"}}/>New
         </button>
       </div>
-      <WeekCalendar appts={appts} onSlot={(day,min)=>{setNewSlot({day,min});setShowNewAppt(true);}} onAppt={handleAppt}/>
+      <WeekCalendar appts={appts} onSlot={(day,min)=>{setNewSlot({day,min});setShowNewAppt(true);}} onAppt={handleAppt} onMove={(id,day,start)=>setAppts(p=>p.map(a=>a.id===id?{...a,day,start}:a))}/>
     </div>
     {selAppt&&<div style={{width:320,flexShrink:0,background:C.s1,borderLeft:"1px solid "+C.border}}>
-      <div style={{padding:"14px 18px",borderBottom:"1px solid "+C.border,display:"flex",justifyContent:"space-between",alignItems:"center",background:(STAFF.find(s=>s.id===selAppt.staffId)||{}).color+"12"}}>
+      <div style={{padding:"14px 18px",borderBottom:"1px solid "+C.border,display:"flex",justifyContent:"space-between",alignItems:"center",background:(D.staff.find(s=>s.id===selAppt.staffId)||{}).color+"12"}}>
         <div><div style={{fontSize:14,fontWeight:800,color:C.text}}>{selAppt.client}</div><div style={{fontSize:11,color:C.sec}}>{selAppt.day} · {minToTime(selAppt.start)}</div></div>
         <button onClick={()=>setSelAppt(null)} style={{background:"none",border:"none",cursor:"pointer"}}><Ic n="ti-x" size={16} style={{color:C.sec}}/></button>
       </div>
       <div style={{padding:"16px 18px"}}>
-        {[["Service",(SERVICES.find(s=>s.id===selAppt.serviceId)||{}).name||"—"],["Staff",(STAFF.find(s=>s.id===selAppt.staffId)||{}).name||"—"],["Time",minToTime(selAppt.start)+" – "+minToTime(selAppt.start+selAppt.dur)],["Amount","R"+selAppt.amount],["Payment",selAppt.paid?"Paid":"Unpaid"]].map(it=><div key={it[0]} style={{display:"flex",justifyContent:"space-between",fontSize:12,padding:"7px 0",borderBottom:"1px solid "+C.border}}><span style={{color:C.sec}}>{it[0]}</span><span style={{color:it[0]==="Payment"?(selAppt.paid?C.g:C.r):C.text,fontWeight:600}}>{it[1]}</span></div>)}
+        {[["Service",(D.services.find(s=>s.id===selAppt.serviceId)||{}).name||"—"],["Staff",(D.staff.find(s=>s.id===selAppt.staffId)||{}).name||"—"],["Time",minToTime(selAppt.start)+" – "+minToTime(selAppt.start+selAppt.dur)],["Amount","R"+selAppt.amount],["Payment",selAppt.paid?"Paid":"Unpaid"]].map(it=><div key={it[0]} style={{display:"flex",justifyContent:"space-between",fontSize:12,padding:"7px 0",borderBottom:"1px solid "+C.border}}><span style={{color:C.sec}}>{it[0]}</span><span style={{color:it[0]==="Payment"?(selAppt.paid?C.g:C.r):C.text,fontWeight:600}}>{it[1]}</span></div>)}
         <div style={{marginTop:14}}>
           <div style={{fontSize:11,fontWeight:700,color:C.sec,marginBottom:8,textTransform:"uppercase",letterSpacing:.5}}>Status</div>
           <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
@@ -436,6 +651,7 @@ function PageCalendar({appts,setAppts,showNewAppt,setShowNewAppt,setNewSlot}){
 
 /* ─── APPOINTMENTS LIST ──────────────────────────────────────────────────── */
 function PageAppointments({appts,setAppts,onNew}){
+  const D=useData();
   const [filter,setFilter]=useState("all");
   const shown=filter==="all"?appts:appts.filter(a=>a.status===filter);
   const totRev=shown.reduce((s,a)=>s+a.amount,0);
@@ -462,8 +678,8 @@ function PageAppointments({appts,setAppts,onNew}){
         {["Day/Time","Client & Service","Staff","Dur","Amount","Payment","Status"].map(h=><div key={h} style={{fontSize:9,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.4}}>{h}</div>)}
       </div>
       {shown.map((a,i)=>{
-        const sv=SERVICES.find(s=>s.id===a.serviceId)||{};
-        const st=STAFF.find(s=>s.id===a.staffId)||{};
+        const sv=D.services.find(s=>s.id===a.serviceId)||{};
+        const st=D.staff.find(s=>s.id===a.staffId)||{};
         return <div key={a.id} style={{display:"grid",gridTemplateColumns:"90px 1fr 130px 80px 100px 100px 110px",gap:8,padding:"12px 20px",borderTop:i>0?"1px solid "+C.border:"none",background:a.status==="in-progress"?C.pBg:"transparent",alignItems:"center"}}>
           <div><div style={{fontSize:10,color:C.sec}}>{a.day}</div><div style={{fontSize:12,fontWeight:600,color:a.status==="in-progress"?C.p:C.text}}>{minToTime(a.start)}</div></div>
           <div><div style={{fontSize:13,fontWeight:700,color:C.text}}>{a.client}</div><div style={{fontSize:11,color:C.sec,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{sv.name||"—"}</div></div>
@@ -482,56 +698,72 @@ function PageAppointments({appts,setAppts,onNew}){
   </div>;
 }
 
-/* ─── CLIENTS ────────────────────────────────────────────────────────────── */
+/* ─── D.clients ────────────────────────────────────────────────────────────── */
 function PageClients(){
-  const [search,setSearch]=useState(""),[filt,setFilt]=useState("all"),[sel,setSel]=useState(null);
-  const shown=CLIENTS.filter(c=>{const m=c.name.toLowerCase().includes(search.toLowerCase());if(filt==="vip") return m&&c.tags.includes("VIP");if(filt==="at-risk") return m&&(c.status==="at-risk"||c.status==="inactive");if(filt==="active") return m&&c.status==="active";return m;});
-  const sc=CLIENTS.find(c=>c.id===sel);
-  return <div style={{display:"grid",gridTemplateColumns:sel?"1fr 300px":"1fr",gap:14}}>
-    <div>
-      <div style={{display:"flex",gap:8,marginBottom:14,alignItems:"center",flexWrap:"wrap"}}>
-        <div style={{flex:1,minWidth:160,background:C.s1,border:"1px solid "+C.border,borderRadius:8,padding:"8px 12px",display:"flex",alignItems:"center",gap:8,boxShadow:C.sh}}>
-          <Ic n="ti-search" size={14} style={{color:C.mut}}/>
-          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search clients..." style={{background:"none",border:"none",outline:"none",color:C.text,fontSize:12,width:"100%"}}/>
+  const D=useData();
+  const [search,setSearch]=useState("");
+  const [filter,setFilter]=useState("All");
+  const [sel,setSel]=useState(null);
+  const w=useW(); const mob=w<640;
+  const rows=(D.clients||[]).filter(c=>{
+    const m=c.name.toLowerCase().includes(search.toLowerCase())||
+            (c.email||"").toLowerCase().includes(search.toLowerCase());
+    if(filter==="VIP") return m&&(c.tags||[]).includes("VIP");
+    if(filter==="At Risk") return m&&(c.status==="at-risk"||c.status==="inactive");
+    if(filter==="New") return m&&(c.tags||[]).includes("New");
+    return m;
+  });
+  const cols=[
+    {key:"name",label:"Client",width:"1.6fr",primary:true,render:c=>
+      <div style={{display:"flex",alignItems:"center",gap:10}}><Av i={c.av} size={30}/>
+        <div><div style={{fontSize:12,fontWeight:700,color:C.text}}>{c.name}</div>
+          <div style={{fontSize:10,color:C.sec}}>{c.email}</div></div></div>},
+    {key:"tags",label:"Tags",width:"140px",sortable:false,render:c=>
+      <div style={{display:"flex",gap:4}}>{(c.tags||[]).slice(0,2).map(t=><Tag key={t} label={t}/>)}</div>},
+    {key:"visits",label:"Visits",width:"90px",align:"right"},
+    {key:"avg",label:"Avg Spend",width:"110px",align:"right",render:c=>"R"+(c.avg||0).toLocaleString()},
+    {key:"ltv",label:"Lifetime Value",width:"130px",align:"right",render:c=>
+      <span style={{fontWeight:700,color:C.p}}>R{(c.ltv||0).toLocaleString()}</span>},
+    {key:"last",label:"Last Visit",width:"110px",muted:true},
+  ];
+  const c=(D.clients||[]).find(x=>x.id===sel);
+  return <div style={{position:"relative",minHeight:400}}>
+    <Toolbar search={search} setSearch={setSearch} filters={["All","VIP","New","At Risk"]}
+      active={filter} setActive={setFilter} action="Add Client" placeholder="Search clients…"/>
+    <Card><DataTable columns={cols} rows={rows} mob={mob} onRowClick={x=>setSel(x.id)}
+      selectedId={sel} emptyText="No clients yet"/></Card>
+    <Drawer open={!!c} onClose={()=>setSel(null)} mob={mob}
+      title={c?.name} subtitle={c?`Client since ${c.joined}`:""}>
+      {c&&<>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:16}}>
+          {[["Visits",c.visits],["Lifetime","R"+(c.ltv||0).toLocaleString()],
+            ["Avg Spend","R"+(c.avg||0)],["Status",c.status]].map(x=>
+            <div key={x[0]} style={{background:C.s2,border:"1px solid "+C.border,borderRadius:8,padding:"9px 12px"}}>
+              <div style={{fontSize:9,color:C.sec,textTransform:"uppercase",letterSpacing:.4}}>{x[0]}</div>
+              <div style={{fontSize:15,fontWeight:800,color:C.p}}>{x[1]}</div></div>)}
         </div>
-        {[["all","All"],["active","Active"],["vip","VIP"],["at-risk","At Risk"]].map(it=>
-          <button key={it[0]} onClick={()=>setFilt(it[0])} style={{padding:"7px 14px",borderRadius:6,border:"1px solid "+(filt===it[0]?C.p:C.border),background:filt===it[0]?C.pBg:C.s1,color:filt===it[0]?C.p:C.sec,fontSize:12,fontWeight:500,cursor:"pointer",boxShadow:C.sh}}>{it[1]}</button>
-        )}
-      </div>
-      <Card>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 70px 90px 90px 36px",gap:8,padding:"9px 20px",background:C.s2,borderBottom:"1px solid "+C.border}}>
-          {["Client","Visits","LTV","Status",""].map(h=><div key={h} style={{fontSize:9,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.4}}>{h}</div>)}
+        <DrawerRow label="Email" value={c.email}/>
+        <DrawerRow label="Phone" value={c.phone}/>
+        <DrawerRow label="Last visit" value={c.last}/>
+        <DrawerRow label="Next appointment" value={c.next||"None booked"}
+          color={c.next?C.g:C.mut}/>
+        {(c.tags||[]).length>0&&<div style={{display:"flex",gap:5,margin:"12px 0"}}>
+          {(c.tags||[]).map(t=><Tag key={t} label={t}/>)}</div>}
+        {c.notes&&<div style={{background:C.s2,border:"1px solid "+C.border,borderRadius:8,
+          padding:11,margin:"12px 0",fontSize:11,color:C.text,lineHeight:1.6}}>{c.notes}</div>}
+        <div style={{display:"flex",gap:8,marginTop:14}}>
+          {[["Book",C.p],["WhatsApp",C.g],["Invoice",C.v]].map(x=>
+            <button key={x[0]} style={{flex:1,padding:"9px 4px",borderRadius:7,background:x[1]+"12",
+              border:"1px solid "+x[1]+"30",color:x[1],fontSize:11,fontWeight:700,cursor:"pointer"}}>{x[0]}</button>)}
         </div>
-        {shown.map((c,i)=><div key={c.id} onClick={()=>setSel(sel===c.id?null:c.id)} style={{display:"grid",gridTemplateColumns:"1fr 70px 90px 90px 36px",gap:8,padding:"11px 20px",borderTop:i>0?"1px solid "+C.border:"none",cursor:"pointer",background:sel===c.id?C.pBg:"transparent",alignItems:"center"}}>
-          <div style={{display:"flex",gap:10,alignItems:"center",minWidth:0}}><Av i={c.av} size={32}/><div style={{minWidth:0}}><div style={{fontSize:13,fontWeight:600,color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{c.name}</div><div style={{display:"flex",gap:4,marginTop:2}}>{c.tags.slice(0,2).map(t=><Tag key={t} label={t}/>)}</div></div></div>
-          <div style={{fontSize:13,fontWeight:600,color:C.text}}>{c.visits}</div>
-          <div style={{fontSize:13,fontWeight:600,color:C.text}}>R{c.ltv.toLocaleString()}</div>
-          <div><Tag label={c.status}/></div>
-          <div><Ic n="ti-chevron-right" size={14} style={{color:C.mut}}/></div>
-        </div>)}
-      </Card>
-    </div>
-    {sc&&<div style={{background:C.s1,border:"1px solid "+C.border,borderRadius:10,overflow:"hidden",alignSelf:"flex-start",boxShadow:C.shM}}>
-      <div style={{padding:"16px 20px",borderBottom:"1px solid "+C.border,display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
-        <div style={{display:"flex",gap:10,alignItems:"center"}}><Av i={sc.av} size={44}/><div><div style={{fontSize:15,fontWeight:700,color:C.text}}>{sc.name}</div><div style={{fontSize:11,color:C.sec}}>Since {sc.joined}</div></div></div>
-        <button onClick={()=>setSel(null)} style={{background:"none",border:"none",color:C.sec,cursor:"pointer",padding:0}}><Ic n="ti-x" size={16} style={{color:C.sec}}/></button>
-      </div>
-      <div style={{padding:"12px 20px"}}>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
-          {[["Visits",sc.visits],["LTV","R"+sc.ltv.toLocaleString()],["Avg","R"+sc.avg],["Tag",sc.tags[0]||"—"]].map(it=><div key={it[0]} style={{background:C.s2,border:"1px solid "+C.border,borderRadius:8,padding:"9px 12px"}}><div style={{fontSize:9,color:C.sec,marginBottom:3,textTransform:"uppercase",letterSpacing:.4}}>{it[0]}</div><div style={{fontSize:13,fontWeight:700,color:C.p}}>{it[1]}</div></div>)}
-        </div>
-        {[["Email",sc.email],["Phone",sc.phone],["Next",sc.next||"None"]].map(it=><div key={it[0]} style={{display:"flex",gap:8,padding:"6px 0",borderBottom:"1px solid "+C.border,fontSize:12}}><span style={{color:C.sec,minWidth:40}}>{it[0]}</span><span style={{color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{it[1]}</span></div>)}
-        <div style={{background:C.s2,border:"1px solid "+C.border,borderRadius:8,padding:10,margin:"10px 0 14px"}}><div style={{fontSize:9,color:C.sec,marginBottom:3,fontWeight:700,textTransform:"uppercase",letterSpacing:.4}}>Notes</div><div style={{fontSize:12,color:C.text,lineHeight:1.6}}>{sc.notes}</div></div>
-        <div style={{display:"flex",gap:8}}>{[["Book",C.p],["WhatsApp",C.g],["Invoice",C.v]].map(it=><button key={it[0]} style={{flex:1,padding:"8px 4px",borderRadius:8,background:it[1]+"10",border:"1px solid "+it[1]+"25",color:it[1],fontSize:11,fontWeight:600,cursor:"pointer"}}>{it[0]}</button>)}</div>
-      </div>
-    </div>}
+      </>}
+    </Drawer>
   </div>;
 }
-
-/* ─── PAYMENTS ───────────────────────────────────────────────────────────── */
 function PagePayments(){
-  const tot=TXNS.reduce((a,t)=>a+(t.status!=="refunded"?t.amount:0),0);
-  const fee=TXNS.reduce((a,t)=>a+(t.status!=="refunded"?t.fee:0),0);
+  const D=useData();
+  const tot=D.transactions.reduce((a,t)=>a+(t.status!=="refunded"?t.amount:0),0);
+  const fee=D.transactions.reduce((a,t)=>a+(t.status!=="refunded"?t.fee:0),0);
   return <div>
     <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14,marginBottom:16}}>
       <KPI label="Revenue (7 days)" value={"R"+Math.round(tot)} sub="7 transactions" color={C.p} icon="ti-cash"/>
@@ -543,7 +775,7 @@ function PagePayments(){
       <Card><CardHead title="Transactions" sub="Commission split shown per row"/>
         <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
           <thead><tr style={{background:C.s2}}>{["ID","Date","Client","Amount","Platform Fee","Your Net","Method","Status"].map(h=><th key={h} style={{padding:"9px 14px",textAlign:"left",color:C.sec,fontWeight:700,fontSize:10,textTransform:"uppercase",letterSpacing:.4}}>{h}</th>)}</tr></thead>
-          <tbody>{TXNS.map(t=><tr key={t.id} style={{borderTop:"1px solid "+C.border}}>
+          <tbody>{D.transactions.map(t=><tr key={t.id} style={{borderTop:"1px solid "+C.border}}>
             <td style={{padding:"10px 14px",color:C.mut,fontFamily:"monospace",fontSize:10}}>{t.id}</td>
             <td style={{padding:"10px 14px",color:C.sec,whiteSpace:"nowrap"}}>{t.date}</td>
             <td style={{padding:"10px 14px",color:C.text,fontWeight:600}}>{t.client}</td>
@@ -579,7 +811,8 @@ function PagePayments(){
 
 /* ─── INVOICES ───────────────────────────────────────────────────────────── */
 function PageInvoices(){
-  const [invoices,setInvoices]=useState(INIT_INVOICES);
+  const D=useData();
+  const [invoices,setInvoices]=useState(D.invoices);
   const [filter,setFilter]=useState("all");
   const [sel,setSel]=useState(null);
   const [showCreate,setShowCreate]=useState(false);
@@ -775,9 +1008,10 @@ function AccOverview(){
   </div>;
 }
 function AccAccounts(){
+  const D=useData();
   const [filt,setFilt]=useState("All");
   const types=["All","Asset","Liability","Equity","Revenue","Expense"];
-  const shown=filt==="All"?ACC_ACCOUNTS:ACC_ACCOUNTS.filter(a=>a.type===filt);
+  const shown=filt==="All"?D.accounts:D.accounts.filter(a=>a.type===filt);
   const cats=[...new Set(shown.map(a=>a.cat))];
   const tc={Asset:C.p,Liability:C.r,Equity:C.v,Revenue:C.g,Expense:C.a};
   return <div>
@@ -813,25 +1047,46 @@ function AccAccounts(){
   </div>;
 }
 function AccJournal(){
-  const accName=id=>(ACC_ACCOUNTS.find(a=>a.id===id)||{name:id}).name;
-  return <Card>
-    <CardHead title="General Journal" sub="All double-entry transactions"/>
-    <div style={{display:"grid",gridTemplateColumns:"100px 90px 1fr 130px 130px 100px",gap:8,padding:"9px 20px",background:C.s2,borderBottom:"1px solid "+C.border}}>
-      {["Entry #","Date","Description","Debit Acct","Credit Acct","Amount"].map(h=><div key={h} style={{fontSize:9,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.4}}>{h}</div>)}
-    </div>
-    {JOURNAL.map((e,i)=><div key={e.id} style={{display:"grid",gridTemplateColumns:"100px 90px 1fr 130px 130px 100px",gap:8,padding:"11px 20px",borderTop:i>0?"1px solid "+C.border:"none",alignItems:"center"}}>
-      <div style={{fontSize:10,color:C.p,fontFamily:"monospace",fontWeight:600}}>{e.id}</div>
-      <div style={{fontSize:11,color:C.sec}}>{e.date.slice(5)}</div>
-      <div><div style={{fontSize:12,fontWeight:500,color:C.text}}>{e.desc}</div><div style={{fontSize:10,color:C.mut,marginTop:2}}>Ref: {e.ref}</div></div>
-      <div style={{fontSize:10,color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><div style={{fontSize:8,color:C.sec}}>Dr {e.dr}</div>{accName(e.dr).split("—")[0]}</div>
-      <div style={{fontSize:10,color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}><div style={{fontSize:8,color:C.sec}}>Cr {e.cr}</div>{accName(e.cr).split("—")[0]}</div>
-      <div style={{fontSize:13,fontWeight:700,color:C.text,textAlign:"right"}}>R{e.amount.toLocaleString()}</div>
-    </div>)}
-  </Card>;
+  const D=useData();
+  const [rows,setRows]=useState(D.journal);
+  useEffect(()=>{setRows(D.journal)},[D.journal]);
+  const [search,setSearch]=useState("");
+  const accName=id=>{const a=(D.accounts||[]).find(x=>x.id===id);
+    return (a&&a.name)||id||"—";};
+  const dAcc=e=>e.da??e.dr, cAcc=e=>e.ca??e.cr;
+  const shown=rows.filter(e=>
+    (e.desc||"").toLowerCase().includes(search.toLowerCase())||
+    (e.ref||"").toLowerCase().includes(search.toLowerCase()));
+  const edit=(row,key,val)=>setRows(rs=>rs.map(r=>r.id===row.id?{...r,[key]:val}:r));
+  const cols=[
+    {key:"id",label:"Entry #",width:"90px",render:e=><span style={{fontFamily:"monospace",fontSize:10,color:C.p,fontWeight:600}}>{e.id}</span>},
+    {key:"date",label:"Date",width:"90px",muted:true},
+    {key:"desc",label:"Description",width:"1.8fr",primary:true,editable:true},
+    {key:"da",label:"Debit",width:"1fr",render:e=><span style={{fontSize:11}}>
+      <span style={{fontSize:8,color:C.sec}}>Dr {dAcc(e)} </span>{String(accName(dAcc(e))).split("—")[0].trim()}</span>},
+    {key:"ca",label:"Credit",width:"1fr",render:e=><span style={{fontSize:11}}>
+      <span style={{fontSize:8,color:C.sec}}>Cr {cAcc(e)} </span>{String(accName(cAcc(e))).split("—")[0].trim()}</span>},
+    {key:"ref",label:"Ref",width:"90px",muted:true,editable:true},
+    {key:"amount",label:"Amount",width:"110px",align:"right",editable:true,type:"number",prefix:"R"},
+  ];
+  return <div>
+    <Toolbar search={search} setSearch={setSearch} action="New Entry" placeholder="Search entries or references…"/>
+    <Card>
+      <DataTable columns={cols} rows={shown} onEdit={edit} emptyText="No journal entries yet"/>
+      <div style={{padding:"10px 18px",background:C.s2,borderTop:"1px solid "+C.border,
+        display:"flex",justifyContent:"space-between"}}>
+        <span style={{fontSize:11,color:C.sec}}>{shown.length} entries</span>
+        <span style={{fontSize:12,fontWeight:700,color:C.p}}>
+          Total: R{shown.reduce((s,e)=>s+Number(e.amount||0),0).toLocaleString()}</span>
+      </div>
+    </Card>
+    <div style={{fontSize:11,color:C.mut,marginTop:8}}>Tip: click a description, reference or amount to edit it.</div>
+  </div>;
 }
 function AccReconcile(){
-  const [bank,setBank]=useState(BANK_STMT.map(b=>({...b})));
-  const [book,setBook]=useState(BOOK_LEDGER.map(b=>({...b})));
+  const D=useData();
+  const [bank,setBank]=useState(D.bankLines.map(b=>({...b})));
+  const [book,setBook]=useState(D.bookLedger.map(b=>({...b})));
   const [selB,setSelB]=useState(null),[selL,setSelL]=useState(null),[pairs,setPairs]=useState([]);
   function tryMatch(){
     if(!selB||!selL) return;
@@ -872,7 +1127,7 @@ function AccReconcile(){
     </div>
     <div style={{display:"flex",gap:10,marginBottom:14}}>
       <button onClick={autoMatch} style={{display:"flex",alignItems:"center",gap:6,padding:"9px 18px",borderRadius:8,background:C.p,border:"none",color:"#fff",fontSize:12,fontWeight:600,cursor:"pointer",boxShadow:"0 2px 6px "+C.p+"40"}}><Ic n="ti-wand" size={14} style={{color:"#fff"}}/>Auto-Match All</button>
-      <button onClick={()=>{setBank(BANK_STMT.map(b=>({...b})));setBook(BOOK_LEDGER.map(b=>({...b})));setPairs([]);setSelB(null);setSelL(null);}} style={{padding:"9px 18px",borderRadius:8,background:C.s1,border:"1px solid "+C.border,color:C.sec,fontSize:12,cursor:"pointer"}}>Reset</button>
+      <button onClick={()=>{setBank(D.bankLines.map(b=>({...b})));setBook(D.bookLedger.map(b=>({...b})));setPairs([]);setSelB(null);setSelL(null);}} style={{padding:"9px 18px",borderRadius:8,background:C.s1,border:"1px solid "+C.border,color:C.sec,fontSize:12,cursor:"pointer"}}>Reset</button>
       {pairs.length>0&&<div style={{fontSize:11,color:C.sec,alignSelf:"center"}}>{pairs.length} pairs matched · R{pairs.reduce((s,p)=>s+p.amount,0).toLocaleString()} reconciled</div>}
     </div>
     <Card><CardHead title="Reconciliation Statement"/>
@@ -970,7 +1225,8 @@ function AccBS(){
   </div>;
 }
 function AccTrial(){
-  const tD=ACC_ACCOUNTS.reduce((s,a)=>s+a.dr,0),tC=ACC_ACCOUNTS.reduce((s,a)=>s+a.cr,0);
+  const D=useData();
+  const tD=D.accounts.reduce((s,a)=>s+a.dr,0),tC=D.accounts.reduce((s,a)=>s+a.cr,0);
   const balanced=Math.abs(tD-tC)<.01;
   const tc={Asset:C.p,Liability:C.r,Equity:C.v,Revenue:C.g,Expense:C.a};
   return <div>
@@ -984,7 +1240,7 @@ function AccTrial(){
       <div style={{display:"grid",gridTemplateColumns:"80px 1fr 120px 120px 80px",gap:8,padding:"9px 20px",background:C.nav,borderBottom:"1px solid "+C.navB}}>
         {["Acct #","Account Name","Debit (Dr)","Credit (Cr)","Type"].map(h=><div key={h} style={{fontSize:9,fontWeight:700,color:"#8bafc8",textTransform:"uppercase",letterSpacing:.6,textAlign:h.includes("Dr")||h.includes("Cr")?"right":"left"}}>{h}</div>)}
       </div>
-      {ACC_ACCOUNTS.map((a,i)=><div key={a.id} style={{display:"grid",gridTemplateColumns:"80px 1fr 120px 120px 80px",gap:8,padding:"10px 20px",borderTop:i>0?"1px solid "+C.border:"none",background:i%2===0?"transparent":C.s2+"60"}}>
+      {D.accounts.map((a,i)=><div key={a.id} style={{display:"grid",gridTemplateColumns:"80px 1fr 120px 120px 80px",gap:8,padding:"10px 20px",borderTop:i>0?"1px solid "+C.border:"none",background:i%2===0?"transparent":C.s2+"60"}}>
         <div style={{fontSize:10,color:C.mut,fontFamily:"monospace"}}>{a.id}</div>
         <div style={{fontSize:12,color:C.text}}>{a.name}</div>
         <div style={{fontSize:12,fontWeight:a.dr>0?600:400,color:a.dr>0?C.text:C.mut,textAlign:"right"}}>{a.dr>0?"R"+a.dr.toLocaleString():"—"}</div>
@@ -1062,7 +1318,7 @@ function AccVAT(){
       <div style={{padding:"20px 24px"}}>
         {[["Total Taxable Supplies","R"+out.reduce((s,v)=>s+v.tax,0).toLocaleString(),C.text],["Output VAT (15%)","R"+tO.toLocaleString(),C.p],["Less: Input VAT claimable","(R"+tI.toLocaleString()+")",C.v]].map(it=><div key={it[0]} style={{display:"flex",justifyContent:"space-between",fontSize:12,padding:"7px 0",borderBottom:"1px solid "+C.border}}><span style={{color:C.sec}}>{it[0]}</span><span style={{fontWeight:700,color:it[2]}}>{it[1]}</span></div>)}
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"14px 16px",background:C.rBg,borderRadius:8,border:"1px solid "+C.r+"30",marginTop:12}}>
-          <div><div style={{fontSize:14,fontWeight:800,color:C.text}}>NET VAT PAYABLE TO SARS</div><div style={{fontSize:11,color:C.sec,marginTop:2}}>Due 25 June 2026 · VAT201 return</div></div>
+          <div><div style={{fontSize:14,fontWeight:800,color:C.text}}>NET VAT PAYABLE TO SARS</div><div style={{fontSize:11,color:C.sec,marginTop:2}}>Due 25 June 2026 · VAT201 return </div></div>
           <div style={{fontSize:24,fontWeight:900,color:C.r}}>R{net.toLocaleString()}</div>
         </div>
         <button style={{marginTop:14,display:"flex",alignItems:"center",gap:6,padding:"10px 18px",borderRadius:8,background:C.p,border:"none",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer",boxShadow:"0 2px 6px "+C.p+"40"}}><Ic n="ti-external-link" size={13} style={{color:"#fff"}}/>Submit to SARS eFiling</button>
@@ -1071,6 +1327,7 @@ function AccVAT(){
   </div>;
 }
 function PageAccounting(){
+  const D=useData();
   const [tab,setTab]=useState("overview");
   const render=()=>{const m={overview:<AccOverview/>,accounts:<AccAccounts/>,journal:<AccJournal/>,reconcile:<AccReconcile/>,pl:<AccPL/>,bs:<AccBS/>,trial:<AccTrial/>,statement:<AccStatement/>,vat:<AccVAT/>};return m[tab]||null;};
   return <div>
@@ -1081,19 +1338,20 @@ function PageAccounting(){
   </div>;
 }
 
-/* ─── SERVICES ───────────────────────────────────────────────────────────── */
+/* ─── D.services ───────────────────────────────────────────────────────────── */
 function PageServices(){
-  const cats=[...new Set(SERVICES.map(s=>s.cat))];
+  const D=useData();
+  const cats=[...new Set(D.services.map(s=>s.cat))];
   return <div>
     {cats.map(cat=><div key={cat} style={{marginBottom:16}}>
       <div style={{fontSize:11,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.6,marginBottom:8}}>{cat}</div>
-      <Card>{SERVICES.filter(s=>s.cat===cat).map((svc,i,arr)=><div key={svc.id} style={{display:"flex",gap:14,alignItems:"center",padding:"14px 20px",borderBottom:i<arr.length-1?"1px solid "+C.border:"none"}}>
+      <Card>{D.services.filter(s=>s.cat===cat).map((svc,i,arr)=><div key={svc.id} style={{display:"flex",gap:14,alignItems:"center",padding:"14px 20px",borderBottom:i<arr.length-1?"1px solid "+C.border:"none"}}>
         <div style={{width:40,height:40,borderRadius:9,background:svc.color+"15",border:"1px solid "+svc.color+"30",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n={svc.icon} size={18} style={{color:svc.color}}/></div>
         <div style={{flex:1}}><div style={{fontSize:13,fontWeight:700,color:C.text}}>{svc.name}</div>
           <div style={{fontSize:11,color:C.sec,marginTop:2,display:"flex",gap:12}}>
             <span>{svc.dur} min</span><span>{svc.buffer>0?"+ "+svc.buffer+"m buffer":""}</span>
             <span>Deposit: {svc.deposit>0?"R"+svc.deposit:"None"}</span>
-            <span>Staff: {STAFF.filter(s=>svc.staffIds.includes(s.id)).map(s=>s.name).join(", ")}</span>
+            <span>Staff: {D.staff.filter(s=>svc.staffIds.includes(s.id)).map(s=>s.name).join(", ")}</span>
           </div>
         </div>
         <div style={{textAlign:"right"}}><div style={{fontSize:17,fontWeight:800,color:C.p}}>R{svc.price.toLocaleString()}</div><div style={{fontSize:10,color:C.sec}}>per session</div></div>
@@ -1108,11 +1366,12 @@ function PageServices(){
   </div>;
 }
 
-/* ─── STAFF ──────────────────────────────────────────────────────────────── */
+/* ─── D.staff ──────────────────────────────────────────────────────────────── */
 function PageStaff(){
+  const D=useData();
   const days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
   return <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:14}}>
-    {STAFF.map(s=><Card key={s.id}>
+    {D.staff.map(s=><Card key={s.id}>
       <div style={{padding:"16px 20px",borderBottom:"1px solid "+C.border,display:"flex",gap:12,alignItems:"center"}}>
         <div style={{width:46,height:46,borderRadius:"50%",background:s.color+"20",border:"2px solid "+s.color+"40",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:700,color:s.color,flexShrink:0}}>{s.av}</div>
         <div style={{flex:1}}><div style={{fontSize:14,fontWeight:700,color:C.text}}>{s.name}</div><div style={{fontSize:11,color:C.sec}}>{s.role}</div><div style={{fontSize:10,color:C.sec,marginTop:2}}>{s.appts} appts · R{s.rev.toLocaleString()} this month</div></div>
@@ -1127,7 +1386,7 @@ function PageStaff(){
       <div style={{padding:"12px 20px",borderBottom:"1px solid "+C.border}}>
         <div style={{fontSize:9,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.5,marginBottom:6}}>Hours: {s.hours.s} – {s.hours.e}</div>
         <div style={{display:"flex",gap:4,flexWrap:"wrap"}}>
-          {SERVICES.filter(sv=>sv.staffIds.includes(s.id)).map(sv=><span key={sv.id} style={{fontSize:10,padding:"3px 8px",borderRadius:12,background:s.color+"15",color:s.color,fontWeight:600}}>{sv.name.split(" ")[0]}</span>)}
+          {D.services.filter(sv=>sv.staffIds.includes(s.id)).map(sv=><span key={sv.id} style={{fontSize:10,padding:"3px 8px",borderRadius:12,background:s.color+"15",color:s.color,fontWeight:600}}>{sv.name.split(" ")[0]}</span>)}
         </div>
       </div>
       <div style={{padding:"12px 20px",display:"flex",alignItems:"center",gap:10}}>
@@ -1140,7 +1399,8 @@ function PageStaff(){
 
 /* ─── WHATSAPP ───────────────────────────────────────────────────────────── */
 function PageWhatsApp(){
-  const [convos,setConvos]=useState(INIT_CONVOS);
+  const D=useData();
+  const [convos,setConvos]=useState(D.conversations);
   const [active,setActive]=useState(null);
   const [input,setInput]=useState("");
   function send(){
@@ -1229,9 +1489,10 @@ function PageMarketing(){
 
 /* ─── NEW APPOINTMENT MODAL ──────────────────────────────────────────────── */
 function ModalNewAppt({day,startMin,onClose,onAdd}){
+  const D=useData();
   const [step,setStep]=useState(1),[svcId,setSvcId]=useState(null),[staffId,setStaffId]=useState(null);
   const [cName,setCName]=useState(""),[cEmail,setCEmail]=useState(""),[selDay,setSelDay]=useState(day||"Mon 11"),[selTime,setSelTime]=useState(startMin?minToTime(startMin):"09:00"),[deposit,setDeposit]=useState("");
-  const svc=SERVICES.find(s=>s.id===svcId);
+  const svc=D.services.find(s=>s.id===svcId);
   function handleAdd(){onAdd({id:Date.now(),day:selDay,start:timeToMin(selTime),dur:svc?.duration||60,client:cName||"New Client",svcId,staffId,status:"confirmed",paid:false,amount:svc?.price||0});onClose();}
   return <div style={{display:"flex",alignItems:"center",justifyContent:"center",background:"rgba(0,0,0,0.45)",minHeight:"100vh",padding:40,boxSizing:"border-box"}}>
     <div style={{background:C.s1,borderRadius:14,width:480,maxWidth:"95vw",boxShadow:C.shM,overflow:"hidden"}}>
@@ -1243,7 +1504,7 @@ function ModalNewAppt({day,startMin,onClose,onAdd}){
         {step===1&&<div>
           <div style={{fontSize:11,fontWeight:700,color:C.sec,marginBottom:14,textTransform:"uppercase",letterSpacing:.5}}>Select Service</div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:16}}>
-            {SERVICES.map(s=><div key={s.id} onClick={()=>setSvcId(s.id===svcId?null:s.id)} style={{padding:"11px",border:"2px solid "+(svcId===s.id?s.color:C.border),borderRadius:9,cursor:"pointer",background:svcId===s.id?s.color+"12":"#fff",boxShadow:C.sh}}>
+            {D.services.map(s=><div key={s.id} onClick={()=>setSvcId(s.id===svcId?null:s.id)} style={{padding:"11px",border:"2px solid "+(svcId===s.id?s.color:C.border),borderRadius:9,cursor:"pointer",background:svcId===s.id?s.color+"12":"#fff",boxShadow:C.sh}}>
               <div style={{fontSize:12,fontWeight:700,color:svcId===s.id?s.color:C.text}}>{s.name}</div>
               <div style={{fontSize:10,color:C.sec,marginTop:2}}>{s.dur}min · R{s.price}</div>
             </div>)}
@@ -1251,7 +1512,7 @@ function ModalNewAppt({day,startMin,onClose,onAdd}){
           {svc&&<div>
             <div style={{fontSize:11,fontWeight:700,color:C.sec,marginBottom:8,textTransform:"uppercase",letterSpacing:.5}}>Select Staff</div>
             <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-              {STAFF.map(s=><div key={s.id} onClick={()=>setStaffId(s.id===staffId?null:s.id)} style={{display:"flex",gap:8,alignItems:"center",padding:"8px 12px",border:"2px solid "+(staffId===s.id?s.color:C.border),borderRadius:8,cursor:"pointer",background:staffId===s.id?s.color+"12":"#fff",boxShadow:C.sh}}>
+              {D.staff.map(s=><div key={s.id} onClick={()=>setStaffId(s.id===staffId?null:s.id)} style={{display:"flex",gap:8,alignItems:"center",padding:"8px 12px",border:"2px solid "+(staffId===s.id?s.color:C.border),borderRadius:8,cursor:"pointer",background:staffId===s.id?s.color+"12":"#fff",boxShadow:C.sh}}>
                 <Av i={s.av} size={26}/><div><div style={{fontSize:11,fontWeight:600,color:C.text}}>{s.name}</div><div style={{fontSize:9,color:C.sec}}>{s.role}</div></div>
               </div>)}
             </div>
@@ -1268,7 +1529,7 @@ function ModalNewAppt({day,startMin,onClose,onAdd}){
         {step===3&&<div>
           <div style={{fontSize:11,fontWeight:700,color:C.sec,marginBottom:14,textTransform:"uppercase",letterSpacing:.5}}>Client Details</div>
           <div style={{display:"flex",gap:6,marginBottom:12,flexWrap:"wrap"}}>
-            {CLIENTS.slice(0,4).map(c=><div key={c.id} onClick={()=>{setCName(c.name);setCEmail(c.email);}} style={{padding:"6px 10px",border:"1px solid "+(cName===c.name?C.p:C.border),borderRadius:8,cursor:"pointer",background:cName===c.name?C.pBg:C.s2,boxShadow:C.sh}}>
+            {D.clients.slice(0,4).map(c=><div key={c.id} onClick={()=>{setCName(c.name);setCEmail(c.email);}} style={{padding:"6px 10px",border:"1px solid "+(cName===c.name?C.p:C.border),borderRadius:8,cursor:"pointer",background:cName===c.name?C.pBg:C.s2,boxShadow:C.sh}}>
               <div style={{fontSize:10,fontWeight:600,color:cName===c.name?C.p:C.text}}>{c.name.split(" ")[0]}</div>
             </div>)}
           </div>
@@ -1288,12 +1549,13 @@ function ModalNewAppt({day,startMin,onClose,onAdd}){
 
 /* ─── PUBLIC BOOKING PAGE ────────────────────────────────────────────────── */
 function BookingPage({onClose}){
+  const D=useData();
   const [step,setStep]=useState(1),[svc,setSvc]=useState(null),[staff,setStaff]=useState(null);
   const [calMonth,setCalMonth]=useState(4),[calYear]=useState(2026),[day,setDay]=useState(null),[time,setTime]=useState(null);
   const [form,setForm]=useState({first:"",last:"",email:"",phone:"",notes:""});
   const [done,setDone]=useState(false),[catFilt,setCatFilt]=useState("All");
   const cats=["All","Hair","Nails","Skin","Lashes"];
-  const shownSvcs=catFilt==="All"?BOOK_SERVICES_PUB:BOOK_SERVICES_PUB.filter(s=>s.cat===catFilt);
+  const shownSvcs=catFilt==="All"?D.bookServices:D.bookServices.filter(s=>s.cat===catFilt);
   const monthNames=["January","February","March","April","May","June","July","August","September","October","November","December"];
   const dayNames=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
@@ -1350,7 +1612,7 @@ function BookingPage({onClose}){
         <div style={{marginBottom:20}}><div style={{fontSize:22,fontWeight:800,color:C.text,marginBottom:4}}>Choose a Service</div><div style={{fontSize:14,color:C.sec}}>What would you like to book today?</div></div>
         <div style={{display:"flex",gap:6,marginBottom:16,overflowX:"auto"}}>{cats.map(cat=><button key={cat} onClick={()=>setCatFilt(cat)} style={{padding:"7px 16px",borderRadius:20,border:"1px solid "+(catFilt===cat?C.p:C.border),background:catFilt===cat?C.p:"#fff",color:catFilt===cat?"#fff":C.sec,fontSize:12,fontWeight:600,cursor:"pointer",whiteSpace:"nowrap",boxShadow:C.sh}}>{cat}</button>)}</div>
         <div style={{display:"flex",flexDirection:"column",gap:10}}>
-          {shownSvcs.map(s=>{const sel=svc?.id===s.id;return<div key={s.id} onClick={()=>setSvc(s)} style={{display:"flex",gap:16,alignItems:"flex-start",padding:"16px 20px",background:"#fff",border:"2px solid "+(sel?C.p:C.border),borderRadius:12,cursor:"pointer",boxShadow:sel?"0 0 0 4px "+C.p+"18":C.sh}}>
+          {shownSvcs.map(s=>{const sel=svc?.id===s.id;return <div key={s.id} onClick={()=>setSvc(s)} style={{display:"flex",gap:16,alignItems:"flex-start",padding:"16px 20px",background:"#fff",border:"2px solid "+(sel?C.p:C.border),borderRadius:12,cursor:"pointer",boxShadow:sel?"0 0 0 4px "+C.p+"18":C.sh}}>
             <div style={{width:44,height:44,borderRadius:10,background:sel?C.p:C.s2,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n={s.icon} size={20} style={{color:sel?"#fff":C.sec}}/></div>
             <div style={{flex:1}}><div style={{fontSize:15,fontWeight:700,color:C.text,marginBottom:3}}>{s.name}</div><div style={{fontSize:13,color:C.sec,marginBottom:8,lineHeight:1.5}}>{s.desc}</div><div style={{display:"flex",gap:16}}><span style={{fontSize:12,color:C.sec,display:"flex",alignItems:"center",gap:4}}><Ic n="ti-clock" size={12} style={{color:C.mut}}/>{s.dur} min</span><span style={{fontSize:15,fontWeight:800,color:C.p}}>R{s.price.toLocaleString()}</span></div></div>
             {sel&&<div style={{width:22,height:22,borderRadius:"50%",background:C.p,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n="ti-check" size={13} style={{color:"#fff"}}/></div>}
@@ -1360,7 +1622,7 @@ function BookingPage({onClose}){
       {step===2&&<div>
         <div style={{marginBottom:20}}><div style={{fontSize:22,fontWeight:800,color:C.text,marginBottom:4}}>Choose a Team Member</div><div style={{fontSize:14,color:C.sec}}>For {svc?.name}</div></div>
         <div style={{display:"flex",flexDirection:"column",gap:10}}>
-          {BOOK_STAFF_PUB.map(s=>{const sel=staff?.id===s.id;return<div key={s.id} onClick={()=>setStaff(s)} style={{display:"flex",gap:16,alignItems:"center",padding:"14px 20px",background:"#fff",border:"2px solid "+(sel?C.p:C.border),borderRadius:12,cursor:"pointer",boxShadow:sel?"0 0 0 4px "+C.p+"18":C.sh}}>
+          {D.bookStaff.map(s=>{const sel=staff?.id===s.id;return <div key={s.id} onClick={()=>setStaff(s)} style={{display:"flex",gap:16,alignItems:"center",padding:"14px 20px",background:"#fff",border:"2px solid "+(sel?C.p:C.border),borderRadius:12,cursor:"pointer",boxShadow:sel?"0 0 0 4px "+C.p+"18":C.sh}}>
             <Av i={s.av} size={46}/><div style={{flex:1}}><div style={{fontSize:15,fontWeight:700,color:C.text}}>{s.name}</div><div style={{fontSize:12,color:C.sec}}>{s.role}</div></div>
             {sel&&<div style={{width:22,height:22,borderRadius:"50%",background:C.p,display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="ti-check" size={13} style={{color:"#fff"}}/></div>}
           </div>})}
@@ -1388,7 +1650,7 @@ function BookingPage({onClose}){
       {step===4&&<div>
         <div style={{marginBottom:20}}><div style={{fontSize:22,fontWeight:800,color:C.text,marginBottom:4}}>Choose a Time</div><div style={{fontSize:14,color:C.sec}}>May {day}, 2026 · {svc?.dur} min</div></div>
         <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10}}>
-          {getSlots().map(sl=>{const sel=time===sl.t;return<button key={sl.t} onClick={()=>sl.ok&&setTime(sl.t)} style={{padding:"14px 8px",borderRadius:10,border:"2px solid "+(sel?C.p:sl.ok?C.border:"transparent"),background:sel?C.p:sl.ok?"#fff":C.s2,color:sel?"#fff":sl.ok?C.text:C.mut,fontSize:14,fontWeight:sel?700:400,cursor:sl.ok?"pointer":"default",boxShadow:sl.ok&&!sel?C.sh:"none"}}>
+          {getSlots().map(sl=>{const sel=time===sl.t;return <button key={sl.t} onClick={()=>sl.ok&&setTime(sl.t)} style={{padding:"14px 8px",borderRadius:10,border:"2px solid "+(sel?C.p:sl.ok?C.border:"transparent"),background:sel?C.p:sl.ok?"#fff":C.s2,color:sel?"#fff":sl.ok?C.text:C.mut,fontSize:14,fontWeight:sel?700:400,cursor:sl.ok?"pointer":"default",boxShadow:sl.ok&&!sel?C.sh:"none"}}>
             {sl.t}{!sl.ok&&<div style={{fontSize:10,color:C.mut,marginTop:2}}>Booked</div>}
           </button>})}
         </div>
@@ -1437,6 +1699,391 @@ function BookingPage({onClose}){
 
 
 /* ── module navigation ──────────────────────────────────────────────────── */
+
+/* ═══════════════════════ INVENTORY DATA (Sage-style) ═══════════════════════ */
+const DEMO_INIT_PRODUCTS=[
+  {id:1,sku:"HR-KER-500",name:"Keratin Treatment 500ml",cat:"Hair Products",cost:280,price:520,qty:2,reorder:5,supplier:"BeautyPro SA",usedIn:[1,2]},
+  {id:2,sku:"HR-SHM-1L",name:"Salon Shampoo 1L",cat:"Hair Products",cost:95,price:210,qty:14,reorder:6,supplier:"BeautyPro SA",usedIn:[1,2,3,4]},
+  {id:3,sku:"HR-COL-BLD",name:"Colour — Blonde Kit",cat:"Hair Products",cost:180,price:0,qty:8,reorder:4,supplier:"ColorTech",usedIn:[1,2,3]},
+  {id:4,sku:"NL-GEL-PNK",name:"Gel Polish — Pink Set",cat:"Nail Products",cost:120,price:260,qty:11,reorder:5,supplier:"NailCo",usedIn:[5,6]},
+  {id:5,sku:"NL-ACR-KIT",name:"Acrylic Kit",cat:"Nail Products",cost:340,price:0,qty:3,reorder:3,supplier:"NailCo",usedIn:[6]},
+  {id:6,sku:"SK-SER-VIT",name:"Vitamin C Serum 30ml",cat:"Skin Products",cost:210,price:450,qty:9,reorder:4,supplier:"DermaLux",usedIn:[7]},
+  {id:7,sku:"SK-MSK-CLY",name:"Clay Mask 250g",cat:"Skin Products",cost:85,price:190,qty:16,reorder:6,supplier:"DermaLux",usedIn:[7]},
+  {id:8,sku:"LS-EXT-CLA",name:"Lash Extensions — Classic Tray",cat:"Lash Products",cost:150,price:0,qty:4,reorder:5,supplier:"LashWorld",usedIn:[8]},
+  {id:9,sku:"RT-GFT-250",name:"Gift Voucher R250",cat:"Retail",cost:0,price:250,qty:999,reorder:0,supplier:"—",usedIn:[]},
+];
+const DEMO_SUPPLIERS=[
+  {id:1,name:"BeautyPro SA",contact:"orders@beautypro.co.za",phone:"+27 11 234 5678",terms:"30 days",owed:4200,products:3},
+  {id:2,name:"ColorTech",contact:"sales@colortech.co.za",phone:"+27 21 555 0123",terms:"COD",owed:0,products:1},
+  {id:3,name:"NailCo",contact:"info@nailco.co.za",phone:"+27 31 777 8899",terms:"14 days",owed:1460,products:2},
+  {id:4,name:"DermaLux",contact:"orders@dermalux.co.za",phone:"+27 11 888 2233",terms:"30 days",owed:2940,products:2},
+  {id:5,name:"LashWorld",contact:"hello@lashworld.co.za",phone:"+27 82 444 5566",terms:"COD",owed:0,products:1},
+];
+const DEMO_INIT_POS=[
+  {id:"PO-0012",supplier:"BeautyPro SA",date:"2026-05-08",items:[{name:"Keratin Treatment 500ml",qty:10,cost:280},{name:"Salon Shampoo 1L",qty:12,cost:95}],status:"sent",expected:"2026-05-15"},
+  {id:"PO-0011",supplier:"DermaLux",date:"2026-05-02",items:[{name:"Vitamin C Serum 30ml",qty:8,cost:210},{name:"Clay Mask 250g",qty:10,cost:85}],status:"received",expected:"2026-05-06"},
+  {id:"PO-0010",supplier:"NailCo",date:"2026-04-28",items:[{name:"Gel Polish — Pink Set",qty:6,cost:120}],status:"received",expected:"2026-05-02"},
+];
+const DEMO_STOCK_ADJUSTMENTS=[
+  {id:"ADJ-008",date:"2026-05-07",product:"Colour — Blonde Kit",qty:-1,reason:"Damaged in storage",by:"Ayesha K."},
+  {id:"ADJ-007",date:"2026-05-05",product:"Gel Polish — Pink Set",qty:-2,reason:"Used for training",by:"Precious M."},
+  {id:"ADJ-006",date:"2026-05-01",product:"Salon Shampoo 1L",qty:14,reason:"Stock count correction",by:"Ayesha O."},
+];
+/* ═══════════ WAVE ACCOUNTING EXTRAS DATA ═══════════ */
+const DEMO_ESTIMATES=[
+  {id:"EST-0009",client:"Priya Pillay",av:"PP",date:"2026-05-08",items:[{desc:"Bridal package — hair + makeup trial",rate:2400}],status:"sent",expires:"2026-05-22"},
+  {id:"EST-0008",client:"Corporate — WorkCorp",av:"PP",date:"2026-05-05",items:[{desc:"Staff wellness day — 10x express facials",rate:4500}],status:"accepted",expires:"2026-05-19"},
+  {id:"EST-0007",client:"Jessica van der Berg",av:"JV",date:"2026-04-30",items:[{desc:"Nail art party — 6 guests",rate:2520}],status:"declined",expires:"2026-05-14"},
+];
+const DEMO_BILLS=[
+  {id:"BILL-0034",vendor:"BeautyPro SA",date:"2026-05-08",due:"2026-06-07",amount:3940,status:"pending",cat:"Supplies"},
+  {id:"BILL-0033",vendor:"Sandton Property Co",date:"2026-05-01",due:"2026-05-01",amount:6000,status:"paid",cat:"Rent"},
+  {id:"BILL-0032",vendor:"City Power",date:"2026-05-05",due:"2026-05-20",amount:420,status:"pending",cat:"Utilities"},
+  {id:"BILL-0031",vendor:"DermaLux",date:"2026-04-22",due:"2026-05-22",amount:2940,status:"pending",cat:"Supplies"},
+  {id:"BILL-0030",vendor:"NailCo",date:"2026-04-15",due:"2026-04-29",amount:1460,status:"overdue",cat:"Supplies"},
+];
+const DEMO_AGED_AR=[
+  {client:"Priya Pillay",av:"PP",current:997.50,d30:0,d60:0,d90:0},
+  {client:"Jessica van der Berg",av:"JV",current:0,d30:483,d60:0,d90:0},
+  {client:"Corporate — WorkCorp",av:"PP",current:4500,d30:0,d60:0,d90:0},
+  {client:"Keitumetse Mokoena",av:"KM",current:0,d30:0,d60:380,d90:0},
+];
+const CASHFLOW=[
+  {m:"Jan",operating:8200,investing:-4500,financing:-2100},
+  {m:"Feb",operating:11400,investing:0,financing:-2100},
+  {m:"Mar",operating:13800,investing:-1200,financing:-2100},
+  {m:"Apr",operating:15600,investing:0,financing:-2100},
+  {m:"May",operating:18240,investing:-800,financing:-2100},
+];
+/* ═══════════ ACUITY EXTRAS DATA ═══════════ */
+const DEMO_PACKAGES=[
+  {id:1,name:"Glow Membership — Monthly",price:1200,includes:"1x facial + 1x manicure + 10% off retail",sold:14,active:12,type:"membership"},
+  {id:2,name:"Lash Package — 3 Fills",price:1650,includes:"3x lash fills (save R390)",sold:8,active:6,type:"package"},
+  {id:3,name:"Bridal Package",price:3800,includes:"Trial + wedding day hair & makeup",sold:3,active:2,type:"package"},
+  {id:4,name:"Gift Voucher R500",price:500,includes:"Redeemable on any service",sold:22,active:9,type:"voucher"},
+];
+const DEMO_WAITLIST=[
+  {id:1,client:"Zintle Mabunda",av:"ZM",service:"Balayage Full",pref:"Ayesha K.",dates:"Any weekday after 14:00",added:"2 days ago"},
+  {id:2,client:"Naledi L.",av:"NL",service:"Lash Extensions",pref:"Lindiwe Z.",dates:"Sat 16 or Sat 23",added:"1 day ago"},
+  {id:3,client:"Sarah Mitchell",av:"SM",service:"Luxury Facial + Massage",pref:"No preference",dates:"This week",added:"4 hours ago"},
+];
+
+/* ═══════════════════════ INVENTORY PAGES ═══════════════════════ */
+function InvProducts({mob}){
+  const D=useData();
+  const [products,setProducts]=useState(D.products);
+  useEffect(()=>{setProducts(D.products)},[D.products]);
+  const [search,setSearch]=useState("");
+  const [filter,setFilter]=useState("All");
+  const [sel,setSel]=useState(null);
+  const cats=["All",...new Set((D.products||[]).map(p=>p.cat))];
+  const shown=products.filter(p=>
+    (filter==="All"||p.cat===filter)&&
+    (p.name.toLowerCase().includes(search.toLowerCase())||p.sku.toLowerCase().includes(search.toLowerCase())));
+  const low=products.filter(p=>p.reorder>0&&p.qty<=p.reorder).length;
+  const stockValue=products.reduce((s,p)=>s+p.cost*Math.min(p.qty,900),0);
+  const edit=(row,key,val)=>setProducts(ps=>ps.map(p=>p.id===row.id?{...p,[key]:val}:p));
+  const cols=[
+    {key:"sku",label:"SKU",width:"110px",muted:true},
+    {key:"name",label:"Product",width:"1.6fr",primary:true,editable:true},
+    {key:"cat",label:"Category",width:"110px",muted:true},
+    {key:"cost",label:"Cost",width:"90px",align:"right",editable:true,type:"number",prefix:"R"},
+    {key:"price",label:"Sell",width:"90px",align:"right",editable:true,type:"number",prefix:"R",
+      render:p=>p.price>0?"R"+p.price:"internal"},
+    {key:"qty",label:"On Hand",width:"90px",align:"right",editable:true,type:"number"},
+    {key:"reorder",label:"Reorder At",width:"90px",align:"right",editable:true,type:"number"},
+    {key:"status",label:"",width:"90px",sortable:false,render:p=>
+      p.reorder>0&&p.qty<=p.reorder
+        ? <span style={{fontSize:9,fontWeight:700,padding:"3px 8px",borderRadius:10,background:C.rBg,color:C.r}}>REORDER</span>
+        : <span style={{fontSize:9,fontWeight:700,padding:"3px 8px",borderRadius:10,background:C.gBg,color:"#276749"}}>OK</span>},
+  ];
+  const selP=products.find(p=>p.id===sel);
+  return <div style={{position:"relative",minHeight:400}}>
+    <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(4,1fr)",gap:mob?10:14,marginBottom:18}}>
+      <KPI mob={mob} label="Products" value={products.length} color={C.p} icon="ti-package"/>
+      <KPI mob={mob} label="Stock Value" value={"R"+stockValue.toLocaleString()} color={C.v} icon="ti-coins"/>
+      <KPI mob={mob} label="Low Stock" value={low} sub="Below reorder point" color={low?C.r:C.g} icon="ti-alert-triangle"/>
+      <KPI mob={mob} label="Suppliers" value={(D.suppliers||[]).length} color={C.a} icon="ti-truck"/>
+    </div>
+    <Toolbar search={search} setSearch={setSearch} filters={cats} active={filter} setActive={setFilter}
+      action="Add Product" placeholder="Search products or SKU…"/>
+    <Card><DataTable columns={cols} rows={shown} mob={mob} onEdit={edit}
+      onRowClick={p=>setSel(p.id)} selectedId={sel} emptyText="No products yet — add your first one"/></Card>
+    <div style={{fontSize:11,color:C.mut,marginTop:8}}>Tip: click any cost, price or quantity to edit it inline.</div>
+    <Drawer open={!!selP} onClose={()=>setSel(null)} mob={mob}
+      title={selP?.name} subtitle={selP?`SKU ${selP.sku} · ${selP.supplier}`:""}>
+      {selP&&<>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:16}}>
+          {[["Cost","R"+selP.cost],["Sell",selP.price>0?"R"+selP.price:"Internal"],
+            ["On Hand",selP.qty],["Reorder At",selP.reorder||"—"]].map(x=>
+            <div key={x[0]} style={{background:C.s2,border:"1px solid "+C.border,borderRadius:8,padding:"9px 12px"}}>
+              <div style={{fontSize:9,color:C.sec,textTransform:"uppercase",letterSpacing:.4}}>{x[0]}</div>
+              <div style={{fontSize:15,fontWeight:800,color:C.text}}>{x[1]}</div></div>)}
+        </div>
+        <DrawerRow label="Stock value" value={"R"+(selP.cost*selP.qty).toLocaleString()}/>
+        <DrawerRow label="Margin" value={selP.price>0?Math.round((1-selP.cost/selP.price)*100)+"%":"—"}
+          color={C.g}/>
+        <div style={{fontSize:10,fontWeight:700,color:C.sec,textTransform:"uppercase",
+          letterSpacing:.5,margin:"16px 0 7px"}}>Used by services</div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+          {(D.services||[]).filter(s=>(selP.usedIn||[]).includes(s.id)).map(s=>
+            <span key={s.id} style={{fontSize:11,fontWeight:600,padding:"5px 12px",borderRadius:16,
+              background:C.pBg,color:C.p,border:"1px solid "+C.p+"25"}}>{s.name}</span>)}
+          {!(selP.usedIn||[]).length&&<span style={{fontSize:11,color:C.mut}}>Not linked to any service</span>}
+        </div>
+        <div style={{display:"flex",gap:8,marginTop:18}}>
+          <button onClick={()=>edit(selP,"qty",selP.qty+1)} style={{flex:1,padding:"9px",borderRadius:7,
+            background:C.gBg,border:"1px solid "+C.g+"30",color:C.g,fontSize:12,fontWeight:600,cursor:"pointer"}}>+1 Stock</button>
+          <button onClick={()=>edit(selP,"qty",Math.max(0,selP.qty-1))} style={{flex:1,padding:"9px",borderRadius:7,
+            background:C.rBg,border:"1px solid "+C.r+"30",color:C.r,fontSize:12,fontWeight:600,cursor:"pointer"}}>−1 Stock</button>
+        </div>
+        <button style={{width:"100%",marginTop:8,padding:"10px",borderRadius:8,background:C.p,
+          border:"none",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>Create Purchase Order</button>
+      </>}
+    </Drawer>
+  </div>;
+}
+function InvPurchaseOrders({mob}){
+  const D=useData();
+  const[pos,setPos]=useState(D.purchaseOrders);
+  const receive=id=>setPos(p=>p.map(x=>x.id===id?{...x,status:"received"}:x));
+  return <div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+      <div style={{fontSize:13,color:C.sec}}>{pos.filter(p=>p.status==="sent").length} open · {pos.filter(p=>p.status==="received").length} received</div>
+      <button style={{display:"flex",alignItems:"center",gap:6,padding:"8px 16px",borderRadius:8,background:C.p,border:"none",color:"#fff",fontSize:12,fontWeight:600,cursor:"pointer",boxShadow:"0 2px 6px "+C.p+"40"}}><Ic n="ti-plus" size={13} style={{color:"#fff"}}/>New Purchase Order</button>
+    </div>
+    {pos.map(po=>{const total=po.items.reduce((s,it)=>s+it.qty*it.cost,0);return(
+      <Card key={po.id} style={{marginBottom:12}}>
+        <div style={{padding:"12px 18px",borderBottom:"1px solid "+C.border,display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
+          <div><span style={{fontSize:13,fontWeight:800,color:C.p,fontFamily:"monospace"}}>{po.id}</span><span style={{fontSize:12,color:C.text,fontWeight:600,marginLeft:10}}>{po.supplier}</span><div style={{fontSize:10,color:C.sec,marginTop:2}}>Ordered {po.date} · Expected {po.expected}</div></div>
+          <div style={{display:"flex",gap:10,alignItems:"center"}}>
+            <span style={{fontSize:15,fontWeight:800,color:C.text}}>R{total.toLocaleString()}</span>
+            <span style={{fontSize:9,fontWeight:700,padding:"3px 10px",borderRadius:12,background:po.status==="received"?C.gBg:C.aBg,color:po.status==="received"?"#276749":"#92400e",textTransform:"uppercase"}}>{po.status}</span>
+            {po.status==="sent"&&<button onClick={()=>receive(po.id)} style={{padding:"6px 14px",borderRadius:7,background:C.g,border:"none",color:"#fff",fontSize:11,fontWeight:700,cursor:"pointer"}}>Receive Stock</button>}
+          </div>
+        </div>
+        {po.items.map((it,i)=><div key={i} style={{display:"flex",justifyContent:"space-between",padding:"8px 18px",borderBottom:i<po.items.length-1?"1px solid "+C.border:"none",fontSize:12}}>
+          <span style={{color:C.text}}>{it.name}</span><span style={{color:C.sec}}>{it.qty} × R{it.cost} = <strong style={{color:C.text}}>R{(it.qty*it.cost).toLocaleString()}</strong></span>
+        </div>)}
+      </Card>
+    );})}
+  </div>;
+}
+function InvSuppliers({mob}){
+  const D=useData();
+  const totalOwed=D.suppliers.reduce((s,x)=>s+x.owed,0);
+  return <div>
+    <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(3,1fr)",gap:mob?10:14,marginBottom:18}}>
+      <KPI mob={mob} label="Suppliers" value={D.suppliers.length} color={C.p} icon="ti-truck"/>
+      <KPI mob={mob} label="Total Owed" value={"R"+totalOwed.toLocaleString()} sub="Accounts payable" color={C.r} icon="ti-file-invoice"/>
+      <KPI mob={mob} label="On Terms" value={D.suppliers.filter(s=>s.terms!=="COD").length} sub="Credit accounts" color={C.v} icon="ti-calendar-due"/>
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr",gap:14}}>
+      {D.suppliers.map(s=><Card key={s.id}>
+        <div style={{padding:"14px 18px",borderBottom:"1px solid "+C.border,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div><div style={{fontSize:14,fontWeight:700,color:C.text}}>{s.name}</div><div style={{fontSize:11,color:C.sec,marginTop:2}}>{s.contact}</div></div>
+          {s.owed>0?<div style={{textAlign:"right"}}><div style={{fontSize:14,fontWeight:800,color:C.r}}>R{s.owed.toLocaleString()}</div><div style={{fontSize:9,color:C.sec}}>owed</div></div>:<span style={{fontSize:9,fontWeight:700,padding:"3px 10px",borderRadius:12,background:C.gBg,color:"#276749"}}>SETTLED</span>}
+        </div>
+        <div style={{padding:"10px 18px",display:"flex",justifyContent:"space-between",fontSize:11,color:C.sec}}>
+          <span>{s.phone}</span><span>Terms: <strong style={{color:C.text}}>{s.terms}</strong></span><span>{s.products} products</span>
+        </div>
+      </Card>)}
+    </div>
+  </div>;
+}
+function InvAdjustments({mob}){
+  const D=useData();
+  return <div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+      <div style={{fontSize:13,color:C.sec}}>Stock movements outside of sales & purchases</div>
+      <button style={{display:"flex",alignItems:"center",gap:6,padding:"8px 16px",borderRadius:8,background:C.p,border:"none",color:"#fff",fontSize:12,fontWeight:600,cursor:"pointer",boxShadow:"0 2px 6px "+C.p+"40"}}><Ic n="ti-plus" size={13} style={{color:"#fff"}}/>New Adjustment</button>
+    </div>
+    <Card>{D.adjustments.map((a,i)=><div key={a.id} style={{display:"flex",gap:12,alignItems:"center",padding:"12px 18px",borderTop:i>0?"1px solid "+C.border:"none"}}>
+      <div style={{width:40,height:40,borderRadius:9,background:(a.qty<0?C.r:C.g)+"15",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n={a.qty<0?"ti-arrow-down":"ti-arrow-up"} size={16} style={{color:a.qty<0?C.r:C.g}}/></div>
+      <div style={{flex:1}}><div style={{fontSize:13,fontWeight:600,color:C.text}}>{a.product}</div><div style={{fontSize:11,color:C.sec}}>{a.reason} · {a.by}</div></div>
+      <div style={{textAlign:"right"}}><div style={{fontSize:14,fontWeight:800,color:a.qty<0?C.r:C.g}}>{a.qty>0?"+":""}{a.qty}</div><div style={{fontSize:10,color:C.mut}}>{a.date.slice(5)}</div></div>
+    </div>)}</Card>
+  </div>;
+}
+
+/* ═══════════════════════ WAVE ACCOUNTING EXTRA PAGES ═══════════════════════ */
+function AccEstimates({mob}){
+  const D=useData();
+  const[ests,setEsts]=useState(D.estimates);
+  const sc={sent:[C.pBg,C.p],accepted:[C.gBg,"#276749"],declined:[C.rBg,C.r]};
+  const convert=id=>setEsts(p=>p.map(e=>e.id===id?{...e,status:"accepted"}:e));
+  return <div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+      <div style={{fontSize:13,color:C.sec}}>Quotes & estimates — convert accepted quotes to invoices</div>
+      <button style={{display:"flex",alignItems:"center",gap:6,padding:"8px 16px",borderRadius:8,background:C.p,border:"none",color:"#fff",fontSize:12,fontWeight:600,cursor:"pointer",boxShadow:"0 2px 6px "+C.p+"40"}}><Ic n="ti-plus" size={13} style={{color:"#fff"}}/>New Estimate</button>
+    </div>
+    <Card>{ests.map((e,i)=>{const total=e.items.reduce((s,it)=>s+it.rate,0);const s=sc[e.status];return(
+      <div key={e.id} style={{display:"flex",gap:12,alignItems:"center",padding:"13px 18px",borderTop:i>0?"1px solid "+C.border:"none",flexWrap:mob?"wrap":"nowrap"}}>
+        <Av i={e.av} size={34}/>
+        <div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:700,color:C.text}}>{e.client}</div><div style={{fontSize:11,color:C.sec,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{e.items[0].desc}</div><div style={{fontSize:10,color:C.mut,marginTop:1}}>{e.id} · Expires {e.expires}</div></div>
+        <div style={{fontSize:15,fontWeight:800,color:C.text}}>R{total.toLocaleString()}</div>
+        <span style={{fontSize:9,fontWeight:700,padding:"3px 10px",borderRadius:12,background:s[0],color:s[1],textTransform:"uppercase"}}>{e.status}</span>
+        {e.status==="sent"&&<button onClick={()=>convert(e.id)} style={{padding:"6px 12px",borderRadius:7,background:C.g,border:"none",color:"#fff",fontSize:11,fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>Mark Accepted</button>}
+        {e.status==="accepted"&&<button style={{padding:"6px 12px",borderRadius:7,background:C.p,border:"none",color:"#fff",fontSize:11,fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>→ Invoice</button>}
+      </div>
+    );})}</Card>
+  </div>;
+}
+function AccBills({mob}){
+  const D=useData();
+  const [bills,setBills]=useState(D.bills);
+  useEffect(()=>{setBills(D.bills)},[D.bills]);
+  const [search,setSearch]=useState("");
+  const [filter,setFilter]=useState("All");
+  const shown=bills.filter(b=>
+    (filter==="All"||b.status===filter.toLowerCase())&&
+    b.vendor.toLowerCase().includes(search.toLowerCase()));
+  const owing=bills.filter(b=>b.status!=="paid").reduce((s,b)=>s+Number(b.amount),0);
+  const overdue=bills.filter(b=>b.status==="overdue").reduce((s,b)=>s+Number(b.amount),0);
+  const edit=(row,key,val)=>setBills(bs=>bs.map(b=>b.id===row.id?{...b,[key]:val}:b));
+  const pay=b=>setBills(bs=>bs.map(x=>x.id===b.id?{...x,status:"paid"}:x));
+  const cols=[
+    {key:"id",label:"Bill #",width:"110px",render:b=><span style={{fontFamily:"monospace",fontSize:10,color:C.sec}}>{b.id}</span>},
+    {key:"vendor",label:"Vendor",width:"1.6fr",primary:true,editable:true},
+    {key:"cat",label:"Category",width:"120px",muted:true},
+    {key:"due",label:"Due",width:"110px",muted:true},
+    {key:"amount",label:"Amount",width:"120px",align:"right",editable:true,type:"number",prefix:"R"},
+    {key:"status",label:"Status",width:"100px",render:b=><Tag label={b.status}/>},
+    {key:"act",label:"",width:"80px",sortable:false,render:b=>b.status!=="paid"
+      ? <button onClick={e=>{e.stopPropagation();pay(b);}} style={{padding:"5px 12px",borderRadius:7,
+          background:C.p,border:"none",color:"#fff",fontSize:11,fontWeight:700,cursor:"pointer"}}>Pay</button>
+      : <span style={{fontSize:11,color:C.g,fontWeight:600}}>✓ Paid</span>},
+  ];
+  return <div>
+    <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(3,1fr)",gap:mob?10:14,marginBottom:18}}>
+      <KPI mob={mob} label="Total Owing" value={"R"+owing.toLocaleString()} sub="Accounts payable" color={C.a} icon="ti-file-invoice"/>
+      <KPI mob={mob} label="Overdue" value={"R"+overdue.toLocaleString()} color={overdue?C.r:C.g} icon="ti-alert-circle"/>
+      <KPI mob={mob} label="Paid" value={"R"+bills.filter(b=>b.status==="paid").reduce((s,b)=>s+Number(b.amount),0).toLocaleString()} color={C.g} icon="ti-circle-check"/>
+    </div>
+    <Toolbar search={search} setSearch={setSearch} filters={["All","Pending","Overdue","Paid"]}
+      active={filter} setActive={setFilter} action="New Bill" placeholder="Search vendors…"/>
+    <Card><DataTable columns={cols} rows={shown} mob={mob} onEdit={edit} emptyText="No bills recorded"/></Card>
+  </div>;
+}
+function AccAgedAR({mob}){
+  const D=useData();
+  const t=c=>D.agedAR.reduce((s,r)=>s+r[c],0);
+  const grand=t("current")+t("d30")+t("d60")+t("d90");
+  return <div>
+    <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(4,1fr)",gap:mob?10:14,marginBottom:18}}>
+      <KPI mob={mob} label="Current" value={"R"+t("current").toLocaleString()} color={C.g} icon="ti-circle-check"/>
+      <KPI mob={mob} label="1–30 Days" value={"R"+t("d30").toLocaleString()} color={C.a} icon="ti-clock"/>
+      <KPI mob={mob} label="31–60 Days" value={"R"+t("d60").toLocaleString()} color={C.o} icon="ti-alert-triangle"/>
+      <KPI mob={mob} label="60+ Days" value={"R"+t("d90").toLocaleString()} color={C.r} icon="ti-alert-circle"/>
+    </div>
+    <Card><CardHead title="Aged Receivables" sub={"Total outstanding: R"+grand.toLocaleString()}/>
+      {!mob&&<div style={{display:"grid",gridTemplateColumns:"1fr 100px 100px 100px 100px 100px",gap:8,padding:"8px 18px",background:C.s2,borderBottom:"1px solid "+C.border}}>
+        {["Client","Current","1–30","31–60","60+","Total"].map(h=><div key={h} style={{fontSize:9,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.4,textAlign:h==="Client"?"left":"right"}}>{h}</div>)}
+      </div>}
+      {D.agedAR.map((r,i)=>{const tot=r.current+r.d30+r.d60+r.d90;return mob?(
+        <div key={i} style={{padding:"11px 16px",borderTop:i>0?"1px solid "+C.border:"none",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div style={{display:"flex",gap:10,alignItems:"center"}}><Av i={r.av} size={30}/><div><div style={{fontSize:12,fontWeight:700,color:C.text}}>{r.client}</div><div style={{fontSize:10,color:r.d60>0||r.d90>0?C.r:C.sec}}>{r.d60>0||r.d90>0?"⚠ Overdue 30+ days":"Within terms"}</div></div></div>
+          <div style={{fontSize:14,fontWeight:800,color:C.text}}>R{tot.toLocaleString()}</div>
+        </div>
+      ):(
+        <div key={i} style={{display:"grid",gridTemplateColumns:"1fr 100px 100px 100px 100px 100px",gap:8,padding:"11px 18px",borderTop:i>0?"1px solid "+C.border:"none",alignItems:"center"}}>
+          <div style={{display:"flex",gap:10,alignItems:"center"}}><Av i={r.av} size={28}/><span style={{fontSize:12,fontWeight:600,color:C.text}}>{r.client}</span></div>
+          {["current","d30","d60","d90"].map(c=><div key={c} style={{fontSize:12,textAlign:"right",fontWeight:r[c]>0?700:400,color:r[c]===0?C.mut:c==="current"?C.g:c==="d30"?C.a:C.r}}>{r[c]>0?"R"+r[c].toLocaleString():"—"}</div>)}
+          <div style={{fontSize:13,fontWeight:800,textAlign:"right",color:C.text}}>R{tot.toLocaleString()}</div>
+        </div>
+      );})}
+    </Card>
+  </div>;
+}
+function AccCashFlow({mob}){
+  const may=CASHFLOW[CASHFLOW.length-1];
+  const net=may.operating+may.investing+may.financing;
+  return <div>
+    <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(4,1fr)",gap:mob?10:14,marginBottom:18}}>
+      <KPI mob={mob} label="Operating" value={"R"+may.operating.toLocaleString()} sub="Cash from operations" color={C.g} icon="ti-trending-up"/>
+      <KPI mob={mob} label="Investing" value={"R"+may.investing.toLocaleString()} sub="Equipment purchases" color={C.v} icon="ti-building"/>
+      <KPI mob={mob} label="Financing" value={"R"+may.financing.toLocaleString()} sub="Loan repayments" color={C.a} icon="ti-building-bank"/>
+      <KPI mob={mob} label="Net Cash Flow" value={"R"+net.toLocaleString()} color={net>0?C.g:C.r} icon="ti-cash"/>
+    </div>
+    <Card><CardHead title="Cash Flow Statement" sub="Monthly — Jan to May 2026"/>
+      <div style={{padding:"14px 20px 8px"}}>
+        <ResponsiveContainer width="100%" height={200}>
+          <BarChart data={CASHFLOW} margin={{top:4,right:4,bottom:0,left:-14}}>
+            <XAxis dataKey="m" tick={{fill:C.mut,fontSize:9}} axisLine={false} tickLine={false}/>
+            <YAxis tick={{fill:C.mut,fontSize:9}} axisLine={false} tickLine={false} tickFormatter={v=>"R"+Math.round(v/1000)+"k"}/>
+            <Tooltip content={<CT/>}/>
+            <Bar dataKey="operating" name="Operating" fill={C.g} radius={[3,3,0,0]}/>
+            <Bar dataKey="investing" name="Investing" fill={C.v} radius={[3,3,0,0]}/>
+            <Bar dataKey="financing" name="Financing" fill={C.a} radius={[3,3,0,0]}/>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <div style={{padding:"0 20px 16px"}}>
+        {[["Cash from Operating Activities","R"+may.operating.toLocaleString(),C.g],["Cash used in Investing Activities","R"+may.investing.toLocaleString(),C.v],["Cash used in Financing Activities","R"+may.financing.toLocaleString(),C.a]].map((it,i)=>(
+          <div key={i} style={{display:"flex",justifyContent:"space-between",fontSize:12,padding:"8px 0",borderBottom:"1px solid "+C.border}}><span style={{color:C.sec}}>{it[0]}</span><span style={{fontWeight:700,color:it[2]}}>{it[1]}</span></div>
+        ))}
+        <div style={{display:"flex",justifyContent:"space-between",padding:"12px 0 0",fontSize:14}}><span style={{fontWeight:800,color:C.text}}>Net Increase in Cash — May</span><span style={{fontWeight:900,color:net>0?C.g:C.r}}>R{net.toLocaleString()}</span></div>
+      </div>
+    </Card>
+  </div>;
+}
+
+/* ═══════════════════════ ACUITY EXTRA PAGES ═══════════════════════ */
+function SchPackages({mob}){
+  const D=useData();
+  const revenue=D.packages.reduce((s,p)=>s+p.price*p.sold,0);
+  const icons={membership:"ti-crown",package:"ti-gift",voucher:"ti-ticket"};
+  return <div>
+    <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(3,1fr)",gap:mob?10:14,marginBottom:18}}>
+      <KPI mob={mob} label="Package Revenue" value={"R"+revenue.toLocaleString()} sub="All time" color={C.p} icon="ti-gift"/>
+      <KPI mob={mob} label="Active Members" value={D.packages.find(p=>p.type==="membership")?.active||0} sub="Monthly recurring" color={C.g} icon="ti-crown"/>
+      <KPI mob={mob} label="Unredeemed Vouchers" value={D.packages.find(p=>p.type==="voucher")?.active||0} sub="Outstanding liability" color={C.a} icon="ti-ticket"/>
+    </div>
+    <div style={{display:"flex",justifyContent:"flex-end",marginBottom:12}}>
+      <button style={{display:"flex",alignItems:"center",gap:6,padding:"8px 16px",borderRadius:8,background:C.p,border:"none",color:"#fff",fontSize:12,fontWeight:600,cursor:"pointer",boxShadow:"0 2px 6px "+C.p+"40"}}><Ic n="ti-plus" size={13} style={{color:"#fff"}}/>New Package</button>
+    </div>
+    <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr",gap:14}}>
+      {D.packages.map(p=><Card key={p.id}>
+        <div style={{padding:"14px 18px",borderBottom:"1px solid "+C.border,display:"flex",gap:12,alignItems:"center"}}>
+          <div style={{width:40,height:40,borderRadius:10,background:C.pBg,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n={icons[p.type]} size={18} style={{color:C.p}}/></div>
+          <div style={{flex:1}}><div style={{fontSize:13,fontWeight:700,color:C.text}}>{p.name}</div><div style={{fontSize:11,color:C.sec,marginTop:1}}>{p.includes}</div></div>
+          <div style={{fontSize:16,fontWeight:800,color:C.p}}>R{p.price.toLocaleString()}</div>
+        </div>
+        <div style={{padding:"10px 18px",display:"flex",gap:24}}>
+          <div><div style={{fontSize:16,fontWeight:800,color:C.text}}>{p.sold}</div><div style={{fontSize:9,color:C.sec,textTransform:"uppercase"}}>Sold</div></div>
+          <div><div style={{fontSize:16,fontWeight:800,color:C.g}}>{p.active}</div><div style={{fontSize:9,color:C.sec,textTransform:"uppercase"}}>Active</div></div>
+          <div><div style={{fontSize:16,fontWeight:800,color:C.v}}>R{(p.price*p.sold).toLocaleString()}</div><div style={{fontSize:9,color:C.sec,textTransform:"uppercase"}}>Revenue</div></div>
+        </div>
+      </Card>)}
+    </div>
+  </div>;
+}
+function SchWaitlist({mob}){
+  const D=useData();
+  const[list,setList]=useState(D.waitlist);
+  const notify=id=>setList(p=>p.filter(w=>w.id!==id));
+  return <div>
+    <div style={{background:C.pBg,border:"1px solid "+C.p+"30",borderRadius:9,padding:"11px 14px",marginBottom:14,fontSize:12,color:C.p,display:"flex",alignItems:"center",gap:8}}><Ic n="ti-bell" size={14} style={{color:C.p}}/>When a matching slot opens (cancellation or new availability), clients are notified automatically via WhatsApp in priority order.</div>
+    <Card><CardHead title="Waitlist" sub={list.length+" waiting"}/>
+      {list.length===0&&<div style={{padding:"24px 18px",textAlign:"center",fontSize:13,color:C.sec}}>Waitlist is empty 🎉</div>}
+      {list.map((w,i)=><div key={w.id} style={{display:"flex",gap:12,alignItems:"center",padding:"13px 18px",borderTop:i>0?"1px solid "+C.border:"none",flexWrap:mob?"wrap":"nowrap"}}>
+        <div style={{width:24,height:24,borderRadius:"50%",background:C.s2,border:"1px solid "+C.border,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:800,color:C.sec,flexShrink:0}}>{i+1}</div>
+        <Av i={w.av} size={34}/>
+        <div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:700,color:C.text}}>{w.client}</div><div style={{fontSize:11,color:C.sec}}>{w.service} · Prefers {w.pref}</div><div style={{fontSize:10,color:C.mut,marginTop:1}}>Available: {w.dates} · Added {w.added}</div></div>
+        <button onClick={()=>notify(w.id)} style={{padding:"7px 14px",borderRadius:7,background:C.g,border:"none",color:"#fff",fontSize:11,fontWeight:700,cursor:"pointer",whiteSpace:"nowrap"}}>Offer Slot</button>
+        <button style={{padding:"7px 10px",borderRadius:7,background:C.s2,border:"1px solid "+C.border,color:C.sec,fontSize:11,cursor:"pointer"}}><Ic n="ti-x" size={12} style={{color:C.sec}}/></button>
+      </div>)}
+    </Card>
+  </div>;
+}
+
+const INVENTORY_NAV=[
+  {id:"inv-products",icon:"ti-package",label:"Products & Stock"},
+  {id:"inv-pos",icon:"ti-truck-delivery",label:"Purchase Orders"},
+  {id:"inv-suppliers",icon:"ti-building-warehouse",label:"Suppliers"},
+  {id:"inv-adjustments",icon:"ti-adjustments",label:"Stock Adjustments"},
+];
+
 const PLATFORM_NAV=[
   {id:"dashboard",icon:"ti-layout-dashboard",label:"Dashboard"},
   {id:"bookings",icon:"ti-calendar-event",label:"Bookings"},
@@ -1456,6 +2103,10 @@ const ACCOUNTING_NAV=[
   {id:"acc-trial",icon:"ti-table",label:"Trial Balance"},
   {id:"acc-stmt",icon:"ti-file-text",label:"Client Statement"},
   {id:"acc-vat",icon:"ti-receipt-tax",label:"VAT Report"},
+  {id:"acc-estimates",icon:"ti-file-description",label:"Estimates"},
+  {id:"acc-bills",icon:"ti-receipt-2",label:"Bills (Payables)"},
+  {id:"acc-aged",icon:"ti-hourglass",label:"Aged Receivables"},
+  {id:"acc-cashflow",icon:"ti-wave-saw-tool",label:"Cash Flow"},
 ];
 const SCHEDULING_NAV=[
   {id:"sch-calendar",icon:"ti-calendar",label:"Calendar"},
@@ -1464,11 +2115,14 @@ const SCHEDULING_NAV=[
   {id:"sch-staff",icon:"ti-users",label:"Staff & Hours"},
   {id:"sch-settings",icon:"ti-settings",label:"Settings"},
   {id:"sch-portal",icon:"ti-user-circle",label:"Client Portal"},
+  {id:"sch-packages",icon:"ti-gift",label:"Packages & Vouchers"},
+  {id:"sch-waitlist",icon:"ti-list-numbers",label:"Waitlist"},
 ];
 const MODULES=[
   {id:"platform",icon:"ti-building-store",label:"Platform"},
   {id:"accounting",icon:"ti-chart-line",label:"Accounting"},
   {id:"scheduling",icon:"ti-calendar",label:"Scheduling"},
+  {id:"inventory",icon:"ti-package",label:"Inventory"},
 ];
 
 /* ── scheduling settings page ───────────────────────────────────────────── */
@@ -1477,7 +2131,7 @@ function PageSchSettings(){
   const upd=(k,v)=>setS(p=>({...p,[k]:v}));
   const Toggle=({k})=><div onClick={()=>upd(k,!s[k])} style={{width:36,height:18,borderRadius:9,background:s[k]?C.p:C.mut,cursor:"pointer",position:"relative",flexShrink:0}}><div style={{position:"absolute",top:2,left:s[k]?18:2,width:14,height:14,borderRadius:"50%",background:"#fff",boxShadow:"0 1px 3px rgba(0,0,0,0.2)"}}/></div>;
   const Row=({label,sub,children})=><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"12px 18px",borderBottom:"1px solid "+C.border}}><div><div style={{fontSize:13,color:C.text}}>{label}</div>{sub&&<div style={{fontSize:10,color:C.sec,marginTop:1}}>{sub}</div>}</div>{children}</div>;
-  return<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+  return <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
     <Card><CardHead title="Booking Rules"/>
       <Row label="Min advance notice" sub="Hours before slot"><input type="number" value={s.bookMin} onChange={e=>upd("bookMin",e.target.value)} style={{width:54,padding:"5px 8px",borderRadius:6,border:"1px solid "+C.border,fontSize:12,outline:"none",textAlign:"center"}}/></Row>
       <Row label="Cancellation window" sub="Free cancellation before"><input type="number" value={s.cancel} onChange={e=>upd("cancel",e.target.value)} style={{width:54,padding:"5px 8px",borderRadius:6,border:"1px solid "+C.border,fontSize:12,outline:"none",textAlign:"center"}}/></Row>
@@ -1494,14 +2148,15 @@ function PageSchSettings(){
 
 /* ── client portal stub ─────────────────────────────────────────────────── */
 function PageClientPortal({setShowBookingPage}){
-  return<div>
+  const D=useData();
+  return <div>
     <div style={{background:C.nav,borderRadius:12,padding:"22px 26px",marginBottom:20,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
       <div><div style={{fontSize:10,color:C.navT,marginBottom:3,textTransform:"uppercase",letterSpacing:.5}}>Welcome back</div><div style={{fontSize:22,fontWeight:800,color:"#fff"}}>Thandi Nkosi</div><div style={{fontSize:12,color:C.navT,marginTop:3}}>thandi.n@gmail.com · 28 visits · Member since Jan 2024</div></div>
       <button onClick={()=>setShowBookingPage(true)} style={{display:"flex",alignItems:"center",gap:6,padding:"11px 20px",borderRadius:9,background:C.p,border:"none",color:"#fff",fontSize:13,fontWeight:700,cursor:"pointer",boxShadow:"0 3px 8px "+C.p+"50"}}><Ic n="ti-calendar-plus" size={15} style={{color:"#fff"}}/>Book Appointment</button>
     </div>
     <div style={{display:"flex",gap:14}}>
       <Card style={{flex:1}}><CardHead title="Upcoming Appointments"/>
-        {INIT_APPTS.filter(a=>a.status==="confirmed"||a.status==="tentative").slice(0,4).map((a,i)=>{const svc=SERVICES.find(s=>s.id===a.serviceId)||{};const st=STAFF.find(s=>s.id===a.staffId)||{};return<div key={a.id} style={{display:"flex",gap:12,alignItems:"center",padding:"12px 18px",borderTop:i>0?"1px solid "+C.border:"none"}}>
+        {D.appts.filter(a=>a.status==="confirmed"||a.status==="tentative").slice(0,4).map((a,i)=>{const svc=D.services.find(s=>s.id===a.serviceId)||{};const st=D.staff.find(s=>s.id===a.staffId)||{};return <div key={a.id} style={{display:"flex",gap:12,alignItems:"center",padding:"12px 18px",borderTop:i>0?"1px solid "+C.border:"none"}}>
           <div style={{width:44,height:44,borderRadius:9,background:(st.color||C.p)+"20",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",flexShrink:0}}><div style={{fontSize:9,fontWeight:700,color:st.color||C.p,textTransform:"uppercase"}}>{a.day.split(" ")[0]}</div><div style={{fontSize:17,fontWeight:900,color:st.color||C.p,lineHeight:1}}>{a.day.split(" ")[1]}</div></div>
           <div style={{flex:1}}><div style={{fontSize:13,fontWeight:700,color:C.text}}>{svc.name}</div><div style={{fontSize:11,color:C.sec}}>{minToTime(a.start)} · {st.name}</div></div>
           <div style={{fontSize:13,fontWeight:700,color:C.text}}>R{a.amount}</div>
@@ -1516,6 +2171,7 @@ function PageClientPortal({setShowBookingPage}){
    UNIFIED APP SHELL — Platform | Accounting | Scheduling
 ═══════════════════════════════════════════════════════════════════════════ */
 export default function App(){
+  const D=useData();
   useTabler();
   const w=useW();
   const mob=w<640,hasSidebar=w>=900;
@@ -1523,7 +2179,7 @@ export default function App(){
   const[section,setSection]=useState("dashboard");
   const[role,setRole]=useState("business");
   const[showBookingPage,setShowBookingPage]=useState(false);
-  const[appts,setAppts]=useState(INIT_APPTS);
+  const[appts,setAppts]=useState(D.appts);
   const[showNewAppt,setShowNewAppt]=useState(false);
   const[newSlot,setNewSlot]=useState({day:null,min:null});
 
@@ -1532,41 +2188,54 @@ export default function App(){
     if(mod==="platform")setSection("dashboard");
     if(mod==="accounting")setSection("acc-overview");
     if(mod==="scheduling")setSection("sch-calendar");
+    if(mod==="inventory")setSection("inv-products");
   }
 
-  const currentNav=module==="platform"?PLATFORM_NAV:module==="accounting"?ACCOUNTING_NAV:SCHEDULING_NAV;
+  const currentNav=module==="platform"?PLATFORM_NAV:module==="accounting"?ACCOUNTING_NAV:module==="inventory"?INVENTORY_NAV:SCHEDULING_NAV;
   const curItem=currentNav.find(n=>n.id===section)||currentNav[0];
 
-  if(showBookingPage)return<BookingPage onClose={()=>setShowBookingPage(false)}/>;
-  if(showNewAppt)return<ModalNewAppt day={newSlot.day} startMin={newSlot.min} onClose={()=>{setShowNewAppt(false);setNewSlot({day:null,min:null});}} onAdd={a=>{setAppts(p=>[...p,a]);setShowNewAppt(false);setNewSlot({day:null,min:null});}}/>;
+  if(showBookingPage)return <BookingPage onClose={()=>setShowBookingPage(false)}/>;
+  if(showNewAppt)return <ModalNewAppt day={newSlot.day} startMin={newSlot.min} onClose={()=>{setShowNewAppt(false);setNewSlot({day:null,min:null});}} onAdd={a=>{setAppts(p=>[...p,a]);setShowNewAppt(false);setNewSlot({day:null,min:null});}}/>;
 
   function renderPage(){
     /* Platform */
-    if(section==="dashboard"&&role==="business")return<PageDashBiz setSection={setSection} setBookingPage={setShowBookingPage} mob={mob}/>;
-    if(section==="dashboard"&&role==="platform")return<PageDashPlatform/>;
-    if(section==="bookings")return<PageAppointments appts={appts} setAppts={setAppts} onNew={()=>setShowNewAppt(true)}/>;
-    if(section==="clients")return<PageClients/>;
-    if(section==="payments")return<PagePayments/>;
-    if(section==="invoices")return<PageInvoices/>;
-    if(section==="whatsapp")return<PageWhatsApp/>;
-    if(section==="marketing")return<PageMarketing/>;
+    if(section==="dashboard"&&role==="business")return <PageDashBiz setSection={setSection} setBookingPage={setShowBookingPage} mob={mob}/>;
+    if(section==="dashboard"&&role==="platform")return <PageDashPlatform/>;
+    if(section==="bookings")return <PageAppointments appts={appts} setAppts={setAppts} onNew={()=>setShowNewAppt(true)}/>;
+    if(section==="clients")return <PageClients/>;
+    if(section==="payments")return <PagePayments/>;
+    if(section==="invoices")return <PageInvoices/>;
+    if(section==="whatsapp")return <PageWhatsApp/>;
+    if(section==="marketing")return <PageMarketing/>;
     /* Accounting */
-    if(section==="acc-overview")return<AccOverview/>;
-    if(section==="acc-accounts")return<AccAccounts/>;
-    if(section==="acc-journal")return<AccJournal/>;
-    if(section==="acc-reconcile")return<AccReconcile/>;
-    if(section==="acc-pl")return<AccPL/>;
-    if(section==="acc-bs")return<AccBS/>;
-    if(section==="acc-trial")return<AccTrial/>;
-    if(section==="acc-stmt")return<AccStatement/>;
-    if(section==="acc-vat")return<AccVAT/>;
+    if(section==="acc-overview")return <AccOverview/>;
+    if(section==="acc-accounts")return <AccAccounts/>;
+    if(section==="acc-journal")return <AccJournal/>;
+    if(section==="acc-reconcile")return <AccReconcile/>;
+    if(section==="acc-pl")return <AccPL/>;
+    if(section==="acc-bs")return <AccBS/>;
+    if(section==="acc-trial")return <AccTrial/>;
+    if(section==="acc-stmt")return <AccStatement/>;
+    if(section==="acc-vat")return <AccVAT/>;
     /* Scheduling */
-    if(section==="sch-calendar")return<PageCalendar appts={appts} setAppts={setAppts} showNewAppt={showNewAppt} setShowNewAppt={setShowNewAppt} setNewSlot={setNewSlot}/>;
-    if(section==="sch-appointments")return<PageAppointments appts={appts} setAppts={setAppts} onNew={()=>setShowNewAppt(true)}/>;
-    if(section==="sch-services")return<PageServices/>;
-    if(section==="sch-staff")return<PageStaff/>;
-    if(section==="sch-settings")return<PageSchSettings/>;
-    if(section==="sch-portal")return<PageClientPortal setShowBookingPage={setShowBookingPage}/>;
+    if(section==="sch-calendar")return <PageCalendar appts={appts} setAppts={setAppts} showNewAppt={showNewAppt} setShowNewAppt={setShowNewAppt} setNewSlot={setNewSlot}/>;
+    if(section==="sch-appointments")return <PageAppointments appts={appts} setAppts={setAppts} onNew={()=>setShowNewAppt(true)}/>;
+    if(section==="sch-services")return <PageServices/>;
+    if(section==="sch-staff")return <PageStaff/>;
+    if(section==="sch-settings")return <PageSchSettings/>;
+    if(section==="sch-portal")return <PageClientPortal setShowBookingPage={setShowBookingPage}/>;
+    if(section==="sch-packages")return <SchPackages mob={mob}/>;
+    if(section==="sch-waitlist")return <SchWaitlist mob={mob}/>;
+    /* Accounting extras (Wave parity) */
+    if(section==="acc-estimates")return <AccEstimates mob={mob}/>;
+    if(section==="acc-bills")return <AccBills mob={mob}/>;
+    if(section==="acc-aged")return <AccAgedAR mob={mob}/>;
+    if(section==="acc-cashflow")return <AccCashFlow mob={mob}/>;
+    /* Inventory (Sage parity) */
+    if(section==="inv-products")return <InvProducts mob={mob}/>;
+    if(section==="inv-pos")return <InvPurchaseOrders mob={mob}/>;
+    if(section==="inv-suppliers")return <InvSuppliers mob={mob}/>;
+    if(section==="inv-adjustments")return <InvAdjustments mob={mob}/>;
     return null;
   }
 
@@ -1628,7 +2297,7 @@ export default function App(){
             {!mob&&<div style={{fontSize:9,color:C.sec,textTransform:"uppercase",letterSpacing:.4}}>Saturday 9 May 2026 · {module} module{module==="platform"?" — "+role+" view":""}</div>}
           </div>
           {!hasSidebar&&<div style={{display:"flex",gap:4}}>{MODULES.map(m=><button key={m.id} onClick={()=>switchModule(m.id)} style={{padding:"5px 8px",borderRadius:6,border:"1px solid "+(module===m.id?C.p:C.border),background:module===m.id?C.pBg:C.s1,color:module===m.id?C.p:C.sec,fontSize:9,fontWeight:module===m.id?700:400,cursor:"pointer"}}><Ic n={m.icon} size={11} style={{color:module===m.id?C.p:C.sec}}/></button>)}</div>}
-          {!hasSidebar&&<div style={{display:"flex",gap:4,overflowX:"auto"}}>{currentNav.slice(0,5).map(item=>{const act=section===item.id;return<button key={item.id} onClick={()=>setSection(item.id)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:1,padding:"5px 8px",border:"none",borderBottom:"2px solid "+(act?C.p:"transparent"),background:"transparent",color:act?C.p:C.sec,fontSize:8,fontWeight:act?700:400,cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}}><Ic n={item.icon} size={16} style={{color:act?C.p:C.sec}}/>{item.label.split(" ")[0]}</button>})}</div>}
+          {!hasSidebar&&<div style={{display:"flex",gap:4,overflowX:"auto"}}>{currentNav.slice(0,5).map(item=>{const act=section===item.id;return <button key={item.id} onClick={()=>setSection(item.id)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:1,padding:"5px 8px",border:"none",borderBottom:"2px solid "+(act?C.p:"transparent"),background:"transparent",color:act?C.p:C.sec,fontSize:8,fontWeight:act?700:400,cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}}><Ic n={item.icon} size={16} style={{color:act?C.p:C.sec}}/>{item.label.split(" ")[0]}</button>})}</div>}
           <div style={{display:"flex",gap:6}}>
             <button style={{width:36,height:36,borderRadius:8,background:"#fff",border:"1px solid "+C.border,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",position:"relative",boxShadow:C.sh}}><Ic n="ti-bell" size={14} style={{color:C.sec}}/><div style={{position:"absolute",top:6,right:6,width:5,height:5,borderRadius:"50%",background:C.r,border:"1.5px solid #fff"}}/></button>
             <div style={{width:36,height:36,borderRadius:8,background:C.pBg,border:"1px solid "+C.p+"40",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:800,color:C.p,cursor:"pointer"}}>AO</div>
@@ -1639,3 +2308,6 @@ export default function App(){
     </div>
   );
 }
+
+/* demo fallback — declared last so every DEMO_ array exists */
+const DEMO_DATA={bookings:DEMO_BOOKINGS,clients:DEMO_CLIENTS,transactions:DEMO_TXNS,businesses:DEMO_BIZZES,conversations:DEMO_INIT_CONVOS,staff:DEMO_STAFF,services:DEMO_SERVICES,appts:DEMO_INIT_APPTS,accounts:DEMO_ACC_ACCOUNTS,journal:DEMO_JOURNAL,bankLines:DEMO_BANK_STMT,bookLedger:DEMO_BOOK_LEDGER,invoices:DEMO_INIT_INVOICES,bookServices:DEMO_BOOK_SERVICES_PUB,bookStaff:DEMO_BOOK_STAFF_PUB,products:DEMO_INIT_PRODUCTS,suppliers:DEMO_SUPPLIERS,purchaseOrders:DEMO_INIT_POS,adjustments:DEMO_STOCK_ADJUSTMENTS,estimates:DEMO_ESTIMATES,bills:DEMO_BILLS,agedAR:DEMO_AGED_AR,packages:DEMO_PACKAGES,waitlist:DEMO_WAITLIST};
