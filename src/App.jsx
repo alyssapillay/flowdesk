@@ -168,8 +168,8 @@ const DEMO_BOOK_LEDGER = [
   {id:"L007",date:"2026-05-09",desc:"PayLink — Priya Pillay (transit)",amount:870,type:"CR",matched:false},
 ];
 const DEMO_INIT_INVOICES = [
-  {id:"INV-0041",client:"Priya Pillay",av:"PP",email:"priya.pillay@workcorp.co.za",address:"22 Commerce Park, Sandton",date:"2026-05-09",due:"2026-05-23",items:[{desc:"Luxury Facial + Massage",qty:1,rate:750},{desc:"Aromatherapy add-on",qty:1,rate:120}],taxPct:15,notes:"Corporate — PO #4421",status:"sent"},
-  {id:"INV-0040",client:"Thandi Nkosi",av:"TN",email:"thandi.n@gmail.com",address:"14 Rosebank Ave, Johannesburg",date:"2026-05-07",due:"2026-05-21",items:[{desc:"Full Highlights + Blowdry",qty:1,rate:950}],taxPct:15,notes:"",status:"paid"},
+  {id:"INV-0041",client:"Priya Pillay",av:"PP",email:"priya.pillay@workcorp.co.za",address:"22 Commerce Park, Sandton",date:"2026-05-09",due:"2026-05-23",items:[{desc:"Luxury Facial + Massage",qty:1,rate:750},{desc:"Aromatherapy add-on",qty:1,rate:120}],taxPct:15,notes:"Corporate — PO #4421",status:"sent",payments:[{id:1,date:"2026-05-05",amount:400,method:"EFT",ref:"Deposit"}]},
+  {id:"INV-0040",client:"Thandi Nkosi",av:"TN",email:"thandi.n@gmail.com",address:"14 Rosebank Ave, Johannesburg",date:"2026-05-07",due:"2026-05-21",items:[{desc:"Full Highlights + Blowdry",qty:1,rate:950}],taxPct:15,notes:"",status:"paid",payments:[{id:1,date:"2026-05-08",amount:1092.50,method:"Card",ref:"TXN-2840"}]},
   {id:"INV-0039",client:"Jessica van der Berg",av:"JV",email:"jess.vdb@gmail.com",address:"8 Oak Street, Bryanston",date:"2026-04-28",due:"2026-05-12",items:[{desc:"Gel Nails",qty:1,rate:280},{desc:"Nail Art",qty:1,rate:140}],taxPct:15,notes:"",status:"overdue"},
   {id:"INV-0038",client:"Amira Hassan",av:"AH",email:"amira.hassan@gmail.com",address:"55 Rivonia Rd, Sandton",date:"2026-04-22",due:"2026-05-06",items:[{desc:"Lash Extensions",qty:1,rate:680}],taxPct:15,notes:"",status:"paid"},
   {id:"INV-0037",client:"Nomsa Dlamini",av:"ND",email:"nomsa.d@gmail.com",address:"7 Main Reef Rd, Jo'burg",date:"2026-05-09",due:"2026-05-23",items:[{desc:"Balayage Full",qty:1,rate:1400}],taxPct:15,notes:"",status:"draft"},
@@ -197,6 +197,9 @@ const DEMO_BOOK_STAFF_PUB = [
   {id:3,name:"Lindiwe Z.",role:"Beauty Therapist",av:"LZ"},
   {id:4,name:"Thabo S.",role:"Stylist",av:"TS"},
 ];
+function invPayments(inv){return inv.payments||[];}
+function invPaid(inv){return invPayments(inv).reduce((s,p)=>s+Number(p.amount||0),0);}
+function invBalance(inv){return Math.round((calcInv(inv).total-invPaid(inv))*100)/100;}
 function calcInv(inv){const sub=inv.items.reduce((a,it)=>a+(it.qty||1)*it.rate,0);const tax=Math.round(sub*(inv.taxPct||15)/100*100)/100;return{subtotal:sub,tax,total:Math.round((sub+tax)*100)/100};}
 function minToTime(m){const h=Math.floor(m/60);const mn=m%60;return(h<10?"0":"")+h+":"+(mn===0?"00":"30");}
 function timeToMin(t){const[h,m]=t.split(":").map(Number);return h*60+m;}
@@ -338,6 +341,401 @@ function DrawerRow({label,value,color}){
   </div>;
 }
 
+
+/* ═══════════ DAILY ACTIVITY — replaces the manual sales spreadsheet ═══════════ */
+const DEFAULT_DA_COLS=[
+  {key:"date",label:"Date",width:"95px",type:"text"},
+  {key:"name",label:"Name",width:"1.3fr",type:"text",primary:true},
+  {key:"company",label:"Company",width:"1fr",type:"text"},
+  {key:"paidVia",label:"Paid via",width:"100px",type:"text"},
+  {key:"total",label:"Total Amount",width:"110px",type:"number",align:"right"},
+  {key:"fnb",label:"FNB",width:"95px",type:"number",align:"right"},
+  {key:"petty",label:"Petty Cash",width:"100px",type:"number",align:"right"},
+  {key:"invNo",label:"Inv No",width:"95px",type:"text"},
+  {key:"courierNo",label:"Courier No",width:"110px",type:"text"},
+  {key:"collected",label:"Collected",width:"95px",type:"check"},
+  {key:"processed",label:"Processed",width:"95px",type:"check"},
+];
+const DEMO_DAILY=[
+  {id:1,date:"2026-08-03",name:"Thandi Nkosi",company:"—",paidVia:"Card",total:950,fnb:950,petty:0,invNo:"INV-0041",courierNo:"",collected:true,processed:true},
+  {id:2,date:"2026-08-03",name:"Priya Pillay",company:"WorkCorp",paidVia:"EFT",total:750,fnb:750,petty:0,invNo:"INV-0042",courierNo:"CG4471",collected:false,processed:true},
+  {id:3,date:"2026-08-03",name:"Sarah Mitchell",company:"—",paidVia:"Cash",total:280,fnb:0,petty:280,invNo:"INV-0043",courierNo:"",collected:true,processed:false},
+];
+
+function PageDailyActivity({mob}){
+  const D=useData();
+  const [cols,setCols]=useState(DEFAULT_DA_COLS);
+  const [rows,setRows]=useState(DEMO_DAILY);
+  const [adding,setAdding]=useState(false);
+  const [newCol,setNewCol]=useState({label:"",type:"text"});
+  const [day,setDay]=useState("2026-08-03");
+
+  const shown=rows.filter(r=>r.date===day);
+  const sum=k=>shown.reduce((s,r)=>s+(Number(r[k])||0),0);
+  const edit=(row,key,val)=>setRows(rs=>rs.map(r=>r.id===row.id?{...r,[key]:val}:r));
+  const addRow=()=>setRows(rs=>[...rs,{id:Date.now(),date:day,name:"",company:"",paidVia:"",
+    total:0,fnb:0,petty:0,invNo:"",courierNo:"",collected:false,processed:false}]);
+  function addColumn(){
+    if(!newCol.label.trim()) return;
+    const key="c_"+Date.now();
+    setCols(cs=>[...cs,{key,label:newCol.label,width:"110px",type:newCol.type,
+      align:newCol.type==="number"?"right":"left"}]);
+    setRows(rs=>rs.map(r=>({...r,[key]:newCol.type==="number"?0:newCol.type==="check"?false:""})));
+    setNewCol({label:"",type:"text"}); setAdding(false);
+  }
+  const removeCol=k=>setCols(cs=>cs.filter(c=>c.key!==k));
+  const grid=cols.map(c=>c.width).join(" ")+" 40px";
+
+  return <div>
+    <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(4,1fr)",gap:mob?10:14,marginBottom:16}}>
+      <KPI mob={mob} label="Sales Today" value={shown.length} color={C.p} icon="ti-receipt"/>
+      <KPI mob={mob} label="Total Taken" value={"R"+sum("total").toLocaleString()} color={C.g} icon="ti-cash"/>
+      <KPI mob={mob} label="FNB" value={"R"+sum("fnb").toLocaleString()} color={C.v} icon="ti-building-bank"/>
+      <KPI mob={mob} label="Petty Cash" value={"R"+sum("petty").toLocaleString()} color={C.a} icon="ti-coin"/>
+    </div>
+
+    <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap",alignItems:"center"}}>
+      <input type="date" value={day} onChange={e=>setDay(e.target.value)}
+        style={{padding:"8px 12px",borderRadius:8,border:"1px solid "+C.border,fontSize:13,
+          background:C.s1,color:C.text,outline:"none",boxShadow:C.sh}}/>
+      <button onClick={addRow} style={{display:"flex",alignItems:"center",gap:6,padding:"8px 16px",
+        borderRadius:8,background:C.p,border:"none",color:"#fff",fontSize:12,fontWeight:600,
+        cursor:"pointer",boxShadow:"0 2px 6px "+C.p+"40"}}>
+        <Ic n="ti-plus" size={13} style={{color:"#fff"}}/>Add Sale</button>
+      <button onClick={()=>setAdding(a=>!a)} style={{display:"flex",alignItems:"center",gap:6,
+        padding:"8px 14px",borderRadius:8,background:C.s1,border:"1px solid "+C.border,
+        color:C.sec,fontSize:12,fontWeight:600,cursor:"pointer",boxShadow:C.sh}}>
+        <Ic n="ti-table-plus" size={13} style={{color:C.sec}}/>Add Column</button>
+      <button style={{display:"flex",alignItems:"center",gap:6,padding:"8px 14px",borderRadius:8,
+        background:C.s1,border:"1px solid "+C.border,color:C.sec,fontSize:12,cursor:"pointer",
+        boxShadow:C.sh,marginLeft:"auto"}}>
+        <Ic n="ti-download" size={13} style={{color:C.sec}}/>Export</button>
+    </div>
+
+    {adding&&<Card style={{marginBottom:12,padding:"14px 18px"}}>
+      <div style={{display:"flex",gap:10,alignItems:"flex-end",flexWrap:"wrap"}}>
+        <div style={{flex:1,minWidth:180}}>
+          <div style={{fontSize:11,color:C.sec,marginBottom:5}}>Column name</div>
+          <input autoFocus value={newCol.label} onChange={e=>setNewCol(n=>({...n,label:e.target.value}))}
+            onKeyDown={e=>e.key==="Enter"&&addColumn()}
+            placeholder="e.g. Deposit, Consultant, Notes"
+            style={{width:"100%",padding:"9px 12px",borderRadius:8,border:"1px solid "+C.border,
+              fontSize:13,outline:"none",boxSizing:"border-box"}}/>
+        </div>
+        <div>
+          <div style={{fontSize:11,color:C.sec,marginBottom:5}}>Type</div>
+          <select value={newCol.type} onChange={e=>setNewCol(n=>({...n,type:e.target.value}))}
+            style={{padding:"9px 12px",borderRadius:8,border:"1px solid "+C.border,fontSize:13,
+              background:"#fff",outline:"none"}}>
+            <option value="text">Text</option><option value="number">Amount</option>
+            <option value="check">Tick box</option>
+          </select>
+        </div>
+        <button onClick={addColumn} style={{padding:"10px 18px",borderRadius:8,background:C.p,
+          border:"none",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>Add</button>
+        <button onClick={()=>setAdding(false)} style={{padding:"10px 14px",borderRadius:8,
+          background:C.s2,border:"1px solid "+C.border,color:C.sec,fontSize:12,cursor:"pointer"}}>Cancel</button>
+      </div>
+    </Card>}
+
+    <Card style={{overflowX:"auto"}}>
+      <div style={{minWidth:1100}}>
+        <div style={{display:"grid",gridTemplateColumns:grid,gap:6,padding:"9px 16px",
+          background:C.s2,borderBottom:"1px solid "+C.border}}>
+          {cols.map(c=><div key={c.key} style={{fontSize:9,fontWeight:700,color:C.sec,
+            textTransform:"uppercase",letterSpacing:.4,display:"flex",alignItems:"center",gap:4,
+            justifyContent:c.align==="right"?"flex-end":"flex-start"}}>
+            {c.label}
+            {c.key.startsWith("c_")&&<span onClick={()=>removeCol(c.key)} title="Remove column"
+              style={{cursor:"pointer",color:C.mut}}>×</span>}
+          </div>)}
+          <div/>
+        </div>
+        {shown.map((r,i)=><div key={r.id} style={{display:"grid",gridTemplateColumns:grid,gap:6,
+          padding:"5px 16px",borderTop:i?"1px solid "+C.border:"none",alignItems:"center"}}>
+          {cols.map(c=><div key={c.key}>
+            {c.type==="check"
+              ? <div onClick={()=>edit(r,c.key,!r[c.key])} style={{width:18,height:18,borderRadius:4,
+                  border:"1.5px solid "+(r[c.key]?C.g:C.border),background:r[c.key]?C.g:"#fff",
+                  cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto"}}>
+                  {r[c.key]&&<Ic n="ti-check" size={11} style={{color:"#fff"}}/>}</div>
+              : <EditCell value={r[c.key]} type={c.type==="number"?"number":"text"}
+                  align={c.align} prefix={c.type==="number"?"R":""}
+                  onSave={v=>edit(r,c.key,v)}/>}
+          </div>)}
+          <button onClick={()=>setRows(rs=>rs.filter(x=>x.id!==r.id))}
+            style={{background:"none",border:"none",cursor:"pointer",color:C.mut,fontSize:14}}>×</button>
+        </div>)}
+        {!shown.length&&<div style={{padding:"28px",textAlign:"center",color:C.sec,fontSize:13}}>
+          No sales recorded for this day — click "Add Sale" to start.</div>}
+        {shown.length>0&&<div style={{display:"grid",gridTemplateColumns:grid,gap:6,padding:"10px 16px",
+          background:C.s2,borderTop:"2px solid "+C.border}}>
+          {cols.map(c=><div key={c.key} style={{fontSize:12,fontWeight:800,color:C.text,
+            textAlign:c.align==="right"?"right":"left"}}>
+            {c.type==="number"?"R"+sum(c.key).toLocaleString():c.key==="date"?"TOTAL":""}</div>)}
+          <div/>
+        </div>}
+      </div>
+    </Card>
+    <div style={{fontSize:11,color:C.mut,marginTop:8}}>
+      Click any cell to edit. "Add Column" creates your own columns — they save per business.
+    </div>
+  </div>;
+}
+
+/* ═══════════ ENQUIRIES ═══════════ */
+const DEMO_ENQUIRIES=[
+  {id:1,enqDate:"2026-08-01",contactDate:"2026-08-02",name:"Lerato M.",email:"lerato@example.com",
+   number:"+27 82 111 2233",interest:"Lash Course",comment:"Wants Sept intake, sent brochure",status:"contacted"},
+  {id:2,enqDate:"2026-08-02",contactDate:"",name:"Ayesha B.",email:"ayesha@example.com",
+   number:"+27 83 444 5566",interest:"Luxury Facial",comment:"Asked about pricing",status:"new"},
+  {id:3,enqDate:"2026-07-28",contactDate:"2026-07-29",name:"Nadia K.",email:"nadia@example.com",
+   number:"+27 71 777 8899",interest:"Microblading Course",comment:"Booked consultation",status:"converted"},
+];
+function PageEnquiries({mob}){
+  const [rows,setRows]=useState(DEMO_ENQUIRIES);
+  const [search,setSearch]=useState("");
+  const [filter,setFilter]=useState("All");
+  const shown=rows.filter(r=>
+    (filter==="All"||r.status===filter.toLowerCase())&&
+    (r.name.toLowerCase().includes(search.toLowerCase())||
+     r.interest.toLowerCase().includes(search.toLowerCase())));
+  const edit=(row,key,val)=>setRows(rs=>rs.map(r=>r.id===row.id?{...r,[key]:val}:r));
+  const addRow=()=>setRows(rs=>[{id:Date.now(),enqDate:new Date().toISOString().slice(0,10),
+    contactDate:"",name:"",email:"",number:"",interest:"",comment:"",status:"new"},...rs]);
+  const cols=[
+    {key:"enqDate",label:"Date of Enquiry",width:"120px",editable:true},
+    {key:"contactDate",label:"Contact Date",width:"115px",editable:true},
+    {key:"name",label:"Name",width:"1.2fr",primary:true,editable:true},
+    {key:"email",label:"Email",width:"1.4fr",editable:true,muted:true},
+    {key:"number",label:"Number",width:"140px",editable:true},
+    {key:"interest",label:"Course / Treatment",width:"1.3fr",editable:true},
+    {key:"comment",label:"Comment",width:"1.6fr",editable:true,muted:true},
+    {key:"status",label:"Status",width:"110px",render:r=><Tag label={r.status}/>},
+  ];
+  return <div>
+    <div style={{display:"grid",gridTemplateColumns:mob?"repeat(3,1fr)":"repeat(3,1fr)",gap:mob?10:14,marginBottom:16}}>
+      <KPI mob={mob} label="New Enquiries" value={rows.filter(r=>r.status==="new").length} color={C.a} icon="ti-mail"/>
+      <KPI mob={mob} label="Contacted" value={rows.filter(r=>r.status==="contacted").length} color={C.p} icon="ti-phone"/>
+      <KPI mob={mob} label="Converted" value={rows.filter(r=>r.status==="converted").length} color={C.g} icon="ti-circle-check"/>
+    </div>
+    <Toolbar search={search} setSearch={setSearch} filters={["All","New","Contacted","Converted"]}
+      active={filter} setActive={setFilter} action="Add Enquiry" onAction={addRow}
+      placeholder="Search enquiries…"/>
+    <Card style={{overflowX:"auto"}}>
+      <div style={{minWidth:1050}}>
+        <DataTable columns={cols} rows={shown} onEdit={edit}
+          emptyText="No enquiries yet — click Add Enquiry"/>
+      </div>
+    </Card>
+    <div style={{fontSize:11,color:C.mut,marginTop:8}}>Click any cell to edit inline.</div>
+  </div>;
+}
+
+
+/* ═══════════ PER-THERAPIST PRICING ═══════════ */
+/* staffId -> serviceId -> price. Falls back to the service's base price. */
+const DEMO_STAFF_PRICES={1:{1:1100,3:950},2:{5:280,6:420},3:{7:850,8:750},4:{3:700,4:340}};
+function priceFor(staffId,service,table){
+  const t=table||DEMO_STAFF_PRICES;
+  const p=t&&t[staffId]&&t[staffId][service?.id];
+  return p!=null?p:(service?.price||0);
+}
+
+function PageStaffPricing({mob}){
+  const D=useData();
+  const services=D.services||[], staff=D.staff||[];
+  const [prices,setPrices]=useState(DEMO_STAFF_PRICES);
+  const set=(staffId,svcId,val)=>setPrices(p=>({...p,[staffId]:{...(p[staffId]||{}),[svcId]:Number(val)}}));
+  const grid="1.6fr "+staff.map(()=>"110px").join(" ");
+  return <div>
+    <div style={{background:C.pBg,border:"1px solid "+C.p+"30",borderRadius:9,padding:"11px 14px",
+      marginBottom:14,fontSize:12,color:C.p,display:"flex",alignItems:"center",gap:8}}>
+      <Ic n="ti-info-circle" size={14} style={{color:C.p}}/>
+      Each therapist can charge their own price. Blank cells use the standard service price.
+    </div>
+    <Card style={{overflowX:"auto"}}><div style={{minWidth:640}}>
+      <div style={{display:"grid",gridTemplateColumns:grid,gap:8,padding:"10px 18px",
+        background:C.s2,borderBottom:"1px solid "+C.border}}>
+        <div style={{fontSize:9,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.4}}>Service</div>
+        {staff.map(s=><div key={s.id} style={{textAlign:"right"}}>
+          <div style={{fontSize:10,fontWeight:700,color:s.color}}>{s.name}</div>
+          <div style={{fontSize:9,color:C.sec}}>{s.role}</div></div>)}
+      </div>
+      {services.map((sv,i)=>
+        <div key={sv.id} style={{display:"grid",gridTemplateColumns:grid,gap:8,padding:"7px 18px",
+          borderTop:i?"1px solid "+C.border:"none",alignItems:"center"}}>
+          <div>
+            <div style={{fontSize:12,fontWeight:600,color:C.text}}>{sv.name}</div>
+            <div style={{fontSize:10,color:C.sec}}>Standard R{sv.price} · {sv.dur}min</div>
+          </div>
+          {staff.map(s=>{
+            const custom=prices[s.id]&&prices[s.id][sv.id];
+            return <div key={s.id}>
+              <EditCell value={custom??sv.price} type="number" align="right" prefix="R"
+                onSave={v=>set(s.id,sv.id,v)}/>
+              {custom!=null&&custom!==sv.price&&
+                <div style={{fontSize:8,color:custom>sv.price?C.g:C.a,textAlign:"right"}}>
+                  {custom>sv.price?"+":""}{Math.round((custom/sv.price-1)*100)}%</div>}
+            </div>;
+          })}
+        </div>)}
+    </div></Card>
+    <div style={{fontSize:11,color:C.mut,marginTop:8}}>
+      Click any price to change it. These prices appear automatically when booking with that therapist.
+    </div>
+  </div>;
+}
+
+
+/* ═══════════ CLIENT DETAIL — treatments, notes, photos ═══════════ */
+const DEMO_TREATMENTS={
+  default:[
+    {id:1,date:"2026-07-12",service:"Full Highlights + Blowdry",staff:"Ayesha K.",amount:950,
+     notes:"Used 9.1 + 10.2, 30 vol. Client wants cooler tone next time. No scalp irritation.",photos:[]},
+    {id:2,date:"2026-06-20",service:"Luxury Facial + Massage",staff:"Lindiwe Z.",amount:750,
+     notes:"Mild congestion T-zone. Recommended salicylic cleanser.",photos:[]},
+    {id:3,date:"2026-05-30",service:"Classic Manicure",staff:"Precious M.",amount:280,
+     notes:"Gel removal, nail beds healthy.",photos:[]},
+  ]};
+
+function ClientDetail({c,D}){
+  const [tab,setTab]=useState("details");
+  const [treatments,setTreatments]=useState(DEMO_TREATMENTS.default);
+  const [openT,setOpenT]=useState(null);
+  const [busy,setBusy]=useState(false);
+  const [err,setErr]=useState("");
+  const storageOn=typeof D.uploadPhoto==="function";
+
+  const upcoming=(D.appts||[]).filter(a=>a.client===c.name&&a.status!=="completed");
+  const allPhotos=treatments.flatMap(t=>(t.photos||[]).map(p=>({...t,photo:p})));
+
+  async function addPhotos(treatmentId,fileList){
+    const files=Array.from(fileList||[]); if(!files.length) return;
+    setErr(""); setBusy(true);
+    try{
+      const added=[];
+      for(const file of files){
+        if(!file.type.startsWith("image/")) continue;
+        if(storageOn){
+          const url=await D.uploadPhoto(file,c.id,treatmentId);
+          added.push({id:Date.now()+Math.random(),url,name:file.name});
+        }else{
+          added.push({id:Date.now()+Math.random(),url:URL.createObjectURL(file),
+            name:file.name,local:true});
+        }
+      }
+      setTreatments(ts=>ts.map(t=>t.id===treatmentId?{...t,photos:[...(t.photos||[]),...added]}:t));
+    }catch(e){ setErr(e.message||"Upload failed"); }
+    finally{ setBusy(false); }
+  }
+  const saveNote=(id,val)=>setTreatments(ts=>ts.map(t=>t.id===id?{...t,notes:val}:t));
+
+  const TabBtn=({id,label,count})=>
+    <button onClick={()=>setTab(id)} style={{flex:1,padding:"8px 4px",borderRadius:7,border:"none",
+      background:tab===id?C.p:"transparent",color:tab===id?"#fff":C.sec,fontSize:11,
+      fontWeight:tab===id?700:600,cursor:"pointer"}}>
+      {label}{count!=null&&count>0?` (${count})`:""}</button>;
+
+  return <>
+    <div style={{display:"flex",gap:3,background:C.s2,borderRadius:9,padding:3,marginBottom:14}}>
+      <TabBtn id="details" label="Details"/>
+      <TabBtn id="treatments" label="Treatments" count={treatments.length}/>
+      <TabBtn id="photos" label="Photos" count={allPhotos.length}/>
+    </div>
+
+    {tab==="details"&&<>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:16}}>
+        {[["Visits",c.visits],["Lifetime","R"+(c.ltv||0).toLocaleString()],
+          ["Avg Spend","R"+(c.avg||0)],["Status",c.status]].map(x=>
+          <div key={x[0]} style={{background:C.s2,border:"1px solid "+C.border,borderRadius:8,padding:"9px 12px"}}>
+            <div style={{fontSize:9,color:C.sec,textTransform:"uppercase",letterSpacing:.4}}>{x[0]}</div>
+            <div style={{fontSize:15,fontWeight:800,color:C.p}}>{x[1]}</div></div>)}
+      </div>
+      <DrawerRow label="Email" value={c.email}/>
+      <DrawerRow label="Phone" value={c.phone||"—"}/>
+      <DrawerRow label="Cellphone" value={c.cell||c.phone||"—"}/>
+      <DrawerRow label="Company" value={c.company||"—"}/>
+      <DrawerRow label="Last visit" value={c.last}/>
+      <div style={{fontSize:10,fontWeight:700,color:C.sec,textTransform:"uppercase",
+        letterSpacing:.5,margin:"16px 0 7px"}}>Upcoming</div>
+      {upcoming.length?upcoming.map(a=>
+        <div key={a.id} style={{display:"flex",justifyContent:"space-between",padding:"8px 11px",
+          background:C.pBg,borderRadius:8,marginBottom:6,fontSize:12}}>
+          <span style={{color:C.p,fontWeight:600}}>{a.day} · {minToTime(a.start)}</span>
+          <span style={{color:C.text,fontWeight:700}}>R{a.amount}</span></div>)
+        :<div style={{fontSize:12,color:C.mut}}>No upcoming appointments</div>}
+      {c.notes&&<div style={{background:C.s2,border:"1px solid "+C.border,borderRadius:8,
+        padding:11,marginTop:14,fontSize:11,color:C.text,lineHeight:1.6}}>{c.notes}</div>}
+    </>}
+
+    {tab==="treatments"&&<div>
+      {treatments.map(t=>{const open=openT===t.id;
+        return <div key={t.id} style={{border:"1px solid "+C.border,borderRadius:9,
+          marginBottom:8,overflow:"hidden"}}>
+          <div onClick={()=>setOpenT(open?null:t.id)}
+            style={{padding:"11px 13px",cursor:"pointer",background:open?C.pBg:"#fff",
+              display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+            <div><div style={{fontSize:12,fontWeight:700,color:C.text}}>{t.service}</div>
+              <div style={{fontSize:10,color:C.sec}}>{t.date} · {t.staff}</div></div>
+            <div style={{display:"flex",alignItems:"center",gap:8}}>
+              {(t.photos||[]).length>0&&<span style={{fontSize:10,color:C.p,fontWeight:700}}>
+                <Ic n="ti-photo" size={11} style={{color:C.p}}/> {t.photos.length}</span>}
+              <span style={{fontSize:12,fontWeight:800,color:C.text}}>R{t.amount}</span>
+              <Ic n={open?"ti-chevron-up":"ti-chevron-down"} size={13} style={{color:C.mut}}/>
+            </div>
+          </div>
+          {open&&<div style={{padding:"12px 13px",borderTop:"1px solid "+C.border}}>
+            <div style={{fontSize:10,fontWeight:700,color:C.sec,textTransform:"uppercase",
+              letterSpacing:.5,marginBottom:6}}>Treatment notes</div>
+            <textarea value={t.notes} onChange={e=>saveNote(t.id,e.target.value)}
+              placeholder="Products used, formulas, skin reaction, what to do next time…"
+              style={{width:"100%",minHeight:70,padding:10,borderRadius:8,fontSize:12,
+                border:"1px solid "+C.border,outline:"none",boxSizing:"border-box",
+                fontFamily:"inherit",lineHeight:1.5,resize:"vertical"}}/>
+            <div style={{display:"flex",gap:7,flexWrap:"wrap",margin:"10px 0"}}>
+              {(t.photos||[]).map(p=>
+                <img key={p.id} src={p.url} alt={p.name}
+                  style={{width:64,height:64,objectFit:"cover",borderRadius:7,
+                    border:"1px solid "+C.border}}/>)}
+              <label style={{width:64,height:64,borderRadius:7,border:"1.5px dashed "+C.border,
+                display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",
+                cursor:busy?"wait":"pointer",gap:2,background:C.s2}}>
+                <Ic n="ti-camera-plus" size={17} style={{color:C.mut}}/>
+                <span style={{fontSize:8,color:C.mut}}>{busy?"…":"Add"}</span>
+                <input type="file" accept="image/*" multiple capture="environment" disabled={busy}
+                  onChange={e=>{addPhotos(t.id,e.target.files); e.target.value="";}}
+                  style={{display:"none"}}/>
+              </label>
+            </div>
+            {err&&<div style={{fontSize:11,color:C.r}}>{err}</div>}
+            {!storageOn&&<div style={{fontSize:10,color:C.a,background:C.aBg,borderRadius:6,
+              padding:"6px 9px",marginTop:4}}>
+              Photo storage isn't connected yet — images show here but won't be saved permanently.</div>}
+          </div>}
+        </div>;})}
+      {!treatments.length&&<div style={{fontSize:12,color:C.mut,textAlign:"center",padding:20}}>
+        No treatments recorded yet</div>}
+    </div>}
+
+    {tab==="photos"&&<div>
+      {allPhotos.length?<div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:7}}>
+        {allPhotos.map((x,i)=>
+          <div key={i} style={{position:"relative"}}>
+            <img src={x.photo.url} alt="" style={{width:"100%",aspectRatio:"1",objectFit:"cover",
+              borderRadius:8,border:"1px solid "+C.border}}/>
+            <div style={{fontSize:8,color:C.sec,marginTop:3,overflow:"hidden",
+              textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{x.date} · {x.service}</div>
+          </div>)}
+      </div>:<div style={{textAlign:"center",padding:"30px 16px",color:C.mut}}>
+        <Ic n="ti-photo-off" size={28} style={{color:C.border}}/>
+        <div style={{fontSize:12,marginTop:8}}>No photos yet</div>
+        <div style={{fontSize:11,marginTop:4}}>Add them from the Treatments tab</div>
+      </div>}
+    </div>}
+  </>;
+}
+
 /* ─── Nav structure ──────────────────────────────────────────────────────── */
 const NAV_GROUPS = [
   {label:"OVERVIEW",items:[
@@ -364,7 +762,7 @@ function Ic({n,size=16,style:{}}={style:{}}){return <i className={"ti "+n} style
 function Av({i,size=34}){const bg=AVC[i]||"#0694a2";return <div style={{width:size,height:size,borderRadius:"50%",background:bg+"20",border:"1.5px solid "+bg+"45",display:"flex",alignItems:"center",justifyContent:"center",fontSize:Math.round(size*.33),fontWeight:700,color:bg,flexShrink:0}}>{i}</div>;}
 function Tag({label}){const m={VIP:[C.aBg,"#92400e"],Regular:[C.pBg,C.p],New:[C.gBg,"#276749"],"At-Risk":[C.oBg,"#9a3412"],Inactive:[C.s3,C.sec],Nails:[C.vBg,C.v],Facial:[C.pBg,C.p],Hair:[C.pBg,C.p],Lashes:[C.pBg,C.t||C.p],confirmed:[C.gBg,"#276749"],completed:[C.gBg,"#276749"],"in-progress":[C.pBg,C.p],pending:[C.aBg,"#92400e"],cancelled:[C.rBg,C.r],settled:[C.gBg,"#276749"],refunded:[C.rBg,C.r],active:[C.gBg,"#276749"],"at-risk":[C.oBg,"#9a3412"],inactive:[C.s3,C.sec],trial:[C.pBg,C.p],Starter:[C.s3,C.sec],Growth:[C.pBg,C.p],Professional:[C.vBg,C.v],sent:[C.pBg,C.p],paid:[C.gBg,"#276749"],draft:[C.s3,C.sec],overdue:[C.rBg,C.r]};const s=m[label]||[C.s3,C.sec];return <span style={{fontSize:10,fontWeight:700,padding:"2px 9px",borderRadius:20,background:s[0],color:s[1],whiteSpace:"nowrap",display:"inline-block"}}>{label}</span>;}
 function KPI({label,value,sub,color,icon,delta,mob}){return <div style={{background:C.s1,border:"1px solid "+C.border,borderLeft:"3px solid "+color,borderRadius:10,padding:mob?"12px 14px":"16px 20px",flex:1,minWidth:mob?0:140,boxShadow:C.sh}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:mob?6:10}}><div style={{fontSize:10,fontWeight:700,color:C.sec,textTransform:"uppercase",letterSpacing:.6}}>{label}</div>{icon&&<div style={{width:mob?24:28,height:mob?24:28,borderRadius:7,background:color+"15",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n={icon} size={mob?12:14} style={{color}}/></div>}</div><div style={{fontSize:mob?18:24,fontWeight:800,color:C.text,letterSpacing:-.5}}>{value}</div>{sub&&<div style={{fontSize:10,color:C.sec,marginTop:4}}>{sub}</div>}{delta&&<div style={{fontSize:11,fontWeight:600,color:delta.startsWith("+")?C.g:C.r,marginTop:4}}>{delta}</div>}</div>;}
-function CT({active,payload,label}){if(!active||!payload?.length) return null;return <div style={{background:C.s1,border:"1px solid "+C.border,borderRadius:8,padding:"10px 14px",fontSize:12,boxShadow:C.shM}}><div style={{color:C.sec,marginBottom:6,fontWeight:600}}>{label}</div>{payload.map((p,i)=><div key={i} style={{color:p.color||C.p,fontWeight:700,marginBottom:2}}>{p.name}: {typeof p.value==="number"&&p.value>100?"R"+p.value.toLocaleString():p.value}</div>)}</div>;}
+function CT({active,payload,label}){if(!active||!payload?.length) return null;return <div style={{background:C.s1,border:"1px solid "+C.border,borderRadius:8,padding:"10px 14px",fontSize:12,boxShadow:C.shM}}><div style={{color:C.sec,marginBottom:6,fontWeight:600}}>{label}</div>{payload.map((p,i)=><div key={i} style={{color:p.color||C.p,fontWeight:700,marginBottom:2}}>{p.name}: {typeof p.value==="number"&&p.value>100?"R"+Number(p.value||0).toLocaleString():p.value}</div>)}</div>;}
 function Card({children,style={}}){return <div style={{background:C.s1,border:"1px solid "+C.border,borderRadius:10,boxShadow:C.sh,...style}}>{children}</div>;}
 function CardHead({title,sub,action,onAction}){return <div style={{padding:"14px 20px",borderBottom:"1px solid "+C.border,display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><div style={{fontSize:13,fontWeight:700,color:C.text}}>{title}</div>{sub&&<div style={{fontSize:11,color:C.sec,marginTop:1}}>{sub}</div>}</div>{action&&<button onClick={onAction} style={{fontSize:11,fontWeight:600,color:C.p,background:"none",border:"none",cursor:"pointer"}}>{action}</button>}</div>;}
 const inp={background:C.s1,border:"1px solid "+C.border,borderRadius:8,padding:"9px 12px",color:C.text,fontSize:13,outline:"none",boxSizing:"border-box",fontFamily:"inherit",width:"100%"};
@@ -374,10 +772,10 @@ function PageDashBiz({setSection,setBookingPage,mob}){
   const D=useData();
   return <div>
     <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(4,1fr)",gap:mob?10:14,marginBottom:20}}>
-      <KPI mob={mob} label="Revenue Today" value="R1,230" sub="R6,460 projected" color={C.p} icon="ti-cash"/>
-      <KPI mob={mob} label="Appointments" value="8" sub="1 live · 1 cancelled" color={C.v} icon="ti-calendar"/>
-      <KPI mob={mob} label="Active Clients" value="143" sub="+3 this week" color={C.g} icon="ti-users"/>
-      <KPI mob={mob} label="Pending" value="R2,980" sub="3 awaiting" color={C.a} icon="ti-clock"/>
+      <KPI mob={mob} label="Revenue (paid)" value={"R"+(D.appts||[]).filter(a=>a.paid).reduce((t,a)=>t+Number(a.amount||0),0).toLocaleString()} sub={((D.appts||[]).length)+" appointments"} color={C.p} icon="ti-cash"/>
+      <KPI mob={mob} label="Appointments" value={(D.appts||[]).length} sub={(D.appts||[]).filter(a=>a.status==="confirmed").length+" confirmed"} color={C.v} icon="ti-calendar"/>
+      <KPI mob={mob} label="Clients" value={(D.clients||[]).length} sub="on your books" color={C.g} icon="ti-users"/>
+      <KPI mob={mob} label="Unpaid" value={"R"+(D.appts||[]).filter(a=>!a.paid&&a.status!=="cancelled").reduce((t,a)=>t+Number(a.amount||0),0).toLocaleString()} sub="awaiting payment" color={C.a} icon="ti-clock"/>
     </div>
     <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 290px",gap:14,marginBottom:14}}>
       <Card><CardHead title="Revenue Trend" sub="Last 7 weeks"/>
@@ -394,10 +792,13 @@ function PageDashBiz({setSection,setBookingPage,mob}){
         </div>
       </Card>
       <Card><CardHead title="Staff Today"/>
-        {D.staff.map(s=><div key={s.name} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 20px",borderBottom:"1px solid "+C.border}}>
-          <Av i={s.av} size={30}/><div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:C.text}}>{s.name}</div><div style={{fontSize:10,color:C.sec}}>{s.appts} appts · R{s.rev.toLocaleString()}</div></div>
-          <div style={{fontSize:11,fontWeight:700,color:C.a}}>★{s.rating}</div>
-        </div>)}
+        {(D.staff||[]).map(s=>{
+          const mine=(D.appts||[]).filter(a=>a.staffId===s.id&&a.status!=="cancelled");
+          const rev=mine.reduce((t,a)=>t+Number(a.amount||0),0);
+          return <div key={s.id||s.name} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 20px",borderBottom:"1px solid "+C.border}}>
+          <Av i={s.av} size={30}/><div style={{flex:1,minWidth:0}}><div style={{fontSize:12,fontWeight:600,color:C.text}}>{s.name}</div><div style={{fontSize:10,color:C.sec}}>{mine.length} appts · R{rev.toLocaleString()}</div></div>
+          <div style={{fontSize:11,fontWeight:700,color:C.a}}>{s.role||""}</div>
+        </div>;})}
       </Card>
     </div>
     <div style={{display:"grid",gridTemplateColumns:mob?"1fr":"1fr 1fr",gap:14,marginBottom:14}}>
@@ -475,8 +876,8 @@ function PageDashPlatform(){
           <td style={{padding:"11px 16px",color:C.text,fontWeight:600}}>{b.name}</td>
           <td style={{padding:"11px 16px",color:C.sec}}>{b.loc}</td>
           <td style={{padding:"11px 16px"}}><Tag label={b.plan}/></td>
-          <td style={{padding:"11px 16px",color:C.text,fontWeight:600}}>R{b.rev.toLocaleString()}</td>
-          <td style={{padding:"11px 16px",color:C.p,fontWeight:700}}>R{b.com.toLocaleString()}</td>
+          <td style={{padding:"11px 16px",color:C.text,fontWeight:600}}>R{Number(b.rev||0).toLocaleString()}</td>
+          <td style={{padding:"11px 16px",color:C.p,fontWeight:700}}>R{Number(b.com||0).toLocaleString()}</td>
           <td style={{padding:"11px 16px"}}><Tag label={b.status}/></td>
         </tr>)}
         <tr style={{background:C.pBg,borderTop:"1px solid "+C.border}}>
@@ -490,20 +891,46 @@ function PageDashPlatform(){
 }
 
 /* ─── CALENDAR ───────────────────────────────────────────────────────────── */
+/* lays overlapping appointments out side-by-side, Google/Acuity style */
+function layoutDay(list){
+  const items=[...list].sort((a,b)=>a.start-b.start||a.dur-b.dur);
+  const out=[]; let cluster=[]; let clusterEnd=-1;
+  const flush=()=>{
+    if(!cluster.length) return;
+    const cols=[];                                  // each col holds its last end time
+    cluster.forEach(a=>{
+      let ci=cols.findIndex(end=>end<=a.start);
+      if(ci===-1){ ci=cols.length; cols.push(0); }
+      cols[ci]=a.start+a.dur;
+      a._col=ci;
+    });
+    cluster.forEach(a=>{ a._cols=cols.length; out.push(a); });
+    cluster=[]; clusterEnd=-1;
+  };
+  items.forEach(a=>{
+    if(cluster.length && a.start>=clusterEnd) flush();
+    cluster.push({...a});
+    clusterEnd=Math.max(clusterEnd,a.start+a.dur);
+  });
+  flush();
+  return out;
+}
+
 function WeekCalendar({appts,onSlot,onAppt,onMove}){
   const D=useData();
+  const [only,setOnly]=useState(null);   // null = all therapists
   const [hov,setHov]=useState(null);
-  const [drag,setDrag]=useState(null);      // {id,dur,client,color,offsetY}
-  const [ghost,setGhost]=useState(null);    // {day,min}
-  const SH=40,STA=8,END=19,TOT=(END-STA)*SH;
+  const [drag,setDrag]=useState(null);
+  const [ghost,setGhost]=useState(null);
+  const SH=44,STA=8,END=19,TOT=(END-STA)*SH,GUT=58;
   const services=D.services||[], staff=D.staff||[];
-  const snap=y=>Math.max(0,Math.min((END-STA)*60-30, Math.round((y/SH)*60/30)*30));
+  const snap=y=>Math.max(0,Math.min((END-STA)*60-30,Math.round((y/SH)*60/30)*30));
+  const hhmm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
 
   function startDrag(e,a){
     e.stopPropagation(); e.preventDefault();
-    const svc=services.find(s=>s.id===a.serviceId)||{};
     const st=staff.find(s=>s.id===a.staffId)||{};
-    setDrag({id:a.id,dur:a.dur,client:a.client,service:svc.name,color:st.color||C.p});
+    setDrag({id:a.id,dur:a.dur,client:a.client,color:st.color||C.p});
   }
   function overDay(e,day){
     const r=e.currentTarget.getBoundingClientRect();
@@ -511,23 +938,34 @@ function WeekCalendar({appts,onSlot,onAppt,onMove}){
     if(drag) setGhost({day,min}); else setHov({day,min});
   }
   function drop(day){
-    if(drag&&ghost&&onMove){ onMove(drag.id,ghost.day,ghost.min); }
+    if(drag&&ghost&&onMove) onMove(drag.id,ghost.day,ghost.min);
     setDrag(null); setGhost(null);
   }
 
   return <div style={{overflowX:"auto"}} onMouseUp={()=>{setDrag(null);setGhost(null);}}>
-    <div style={{minWidth:820,userSelect:drag?"none":"auto"}}>
-      {/* staff legend — Acuity */}
-      <div style={{display:"flex",gap:14,padding:"0 0 10px 58px",flexWrap:"wrap"}}>
-        {staff.map(s=><div key={s.id} style={{display:"flex",alignItems:"center",gap:5}}>
-          <div style={{width:10,height:10,borderRadius:3,background:s.color}}/>
-          <span style={{fontSize:10,color:C.sec,fontWeight:600}}>{s.name}</span>
-        </div>)}
+    <div style={{minWidth:840,userSelect:drag?"none":"auto"}}>
+
+      <div style={{display:"flex",gap:14,padding:"0 0 10px "+GUT+"px",flexWrap:"wrap",alignItems:"center"}}>
+        <button onClick={()=>setOnly(null)} style={{display:"flex",alignItems:"center",gap:5,
+          padding:"4px 11px",borderRadius:16,cursor:"pointer",
+          border:"1px solid "+(!only?C.p:C.border),background:!only?C.p:"#fff"}}>
+          <Ic n="ti-users" size={11} style={{color:!only?"#fff":C.sec}}/>
+          <span style={{fontSize:10,fontWeight:700,color:!only?"#fff":C.sec}}>All therapists</span>
+        </button>
+        {staff.map(s=>{const on=only===s.id;
+          return <button key={s.id} onClick={()=>setOnly(on?null:s.id)}
+            title={"View only "+s.name}
+            style={{display:"flex",alignItems:"center",gap:5,padding:"4px 11px",borderRadius:16,
+              cursor:"pointer",border:"1px solid "+(on?s.color:C.border),
+              background:on?s.color:"#fff"}}>
+            <div style={{width:9,height:9,borderRadius:3,background:on?"#fff":s.color}}/>
+            <span style={{fontSize:10,color:on?"#fff":C.sec,fontWeight:on?700:600}}>{s.name}</span>
+          </button>;})}
         {drag&&<span style={{fontSize:10,color:C.p,fontWeight:700,marginLeft:"auto"}}>
-          Drop to reschedule · release to cancel</span>}
+          Drop on a day to reschedule</span>}
       </div>
 
-      <div style={{display:"grid",gridTemplateColumns:"56px repeat(7,1fr)",
+      <div style={{display:"grid",gridTemplateColumns:GUT+"px repeat(7,1fr)",
         borderBottom:"2px solid "+C.border,background:C.s1}}>
         <div/>
         {WEEK_DAYS.map(d=><div key={d} style={{padding:"9px 6px",borderLeft:"1px solid "+C.border,
@@ -538,71 +976,79 @@ function WeekCalendar({appts,onSlot,onAppt,onMove}){
         </div>)}
       </div>
 
-      <div style={{position:"relative",background:C.s1}}>
-        {Array.from({length:END-STA+1}).map((_,i)=>
-          <div key={i} style={{position:"absolute",top:i*SH,left:0,right:0,
-            borderTop:"1px solid "+C.border,zIndex:0}}>
-            <span style={{position:"absolute",left:2,top:-8,fontSize:9,color:C.mut,
-              width:48,textAlign:"right"}}>{String(STA+i).padStart(2,"0")}:00</span>
-          </div>)}
+      <div style={{display:"grid",gridTemplateColumns:GUT+"px repeat(7,1fr)",position:"relative"}}>
 
-        <div style={{display:"grid",gridTemplateColumns:"56px repeat(7,1fr)",height:TOT}}>
-          <div/>
-          {WEEK_DAYS.map(day=>{
-            const dayAppts=appts.filter(a=>a.day===day);
-            return <div key={day}
-              onMouseMove={e=>overDay(e,day)}
-              onMouseLeave={()=>!drag&&setHov(null)}
-              onMouseUp={()=>drop(day)}
-              onClick={e=>{ if(drag) return;
-                const r=e.currentTarget.getBoundingClientRect();
-                onSlot&&onSlot(day,STA*60+snap(e.clientY-r.top)); }}
-              style={{position:"relative",borderLeft:"1px solid "+C.border,cursor:drag?"grabbing":"pointer"}}>
-
-              {/* hover slot preview */}
-              {!drag&&hov&&hov.day===day&&
-                <div style={{position:"absolute",left:2,right:2,top:((hov.min-STA*60)/60)*SH,
-                  height:SH/2,background:C.pDim,borderRadius:6,border:"1px dashed "+C.p,
-                  zIndex:1,pointerEvents:"none",display:"flex",alignItems:"center",paddingLeft:8}}>
-                  <span style={{fontSize:9,color:C.p,fontWeight:700}}>{minToTime(hov.min)}</span>
-                </div>}
-
-              {/* drag ghost */}
-              {drag&&ghost&&ghost.day===day&&
-                <div style={{position:"absolute",left:2,right:2,top:((ghost.min-STA*60)/60)*SH,
-                  height:Math.max((drag.dur/60)*SH-3,20),background:drag.color+"30",
-                  border:"2px dashed "+drag.color,borderRadius:7,zIndex:6,pointerEvents:"none",
-                  padding:"3px 6px"}}>
-                  <div style={{fontSize:9,fontWeight:800,color:drag.color}}>{minToTime(ghost.min)}</div>
-                  <div style={{fontSize:8,color:drag.color}}>{drag.client}</div>
-                </div>}
-
-              {dayAppts.map(a=>{
-                const svc=services.find(s=>s.id===a.serviceId)||{};
-                const st=staff.find(s=>s.id===a.staffId)||{};
-                const col=st.color||C.p;
-                const top=((a.start-STA*60)/60)*SH;
-                const h=Math.max((a.dur/60)*SH-3,20);
-                const dragging=drag&&drag.id===a.id;
-                return <div key={a.id}
-                  onMouseDown={e=>startDrag(e,a)}
-                  onClick={e=>{e.stopPropagation(); if(!drag) onAppt&&onAppt(a);}}
-                  title="Drag to reschedule"
-                  style={{position:"absolute",left:2,right:2,top:top+2,height:h,
-                    background:col+"1a",border:"1.5px solid "+col+"55",borderLeft:"3px solid "+col,
-                    borderRadius:7,padding:"3px 6px",cursor:"grab",zIndex:dragging?2:3,
-                    overflow:"hidden",opacity:dragging?.35:1,
-                    boxShadow:dragging?"none":"0 1px 2px rgba(0,0,0,.05)"}}>
-                  <div style={{fontSize:9,fontWeight:700,color:col,lineHeight:1.3,
-                    overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{a.client}</div>
-                  {h>30&&<div style={{fontSize:8,color:col+"cc",overflow:"hidden",
-                    textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{svc.name}</div>}
-                  {h>44&&<div style={{fontSize:8,color:C.sec}}>{minToTime(a.start)}</div>}
-                </div>;
-              })}
-            </div>;
-          })}
+        {/* time gutter — its own column, so labels can never clip */}
+        <div style={{position:"relative",height:TOT,background:C.s1}}>
+          {Array.from({length:END-STA+1}).map((_,i)=>
+            <div key={i} style={{position:"absolute",top:i*SH-7,right:8,fontSize:10,
+              color:C.mut,fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>
+              {String(STA+i).padStart(2,"0")}:00</div>)}
         </div>
+
+        {WEEK_DAYS.map(day=>{
+          const laid=layoutDay(appts.filter(a=>a.day===day&&(!only||a.staffId===only)));
+          return <div key={day}
+            onMouseMove={e=>overDay(e,day)}
+            onMouseLeave={()=>!drag&&setHov(null)}
+            onMouseUp={()=>drop(day)}
+            onClick={e=>{ if(drag) return;
+              const r=e.currentTarget.getBoundingClientRect();
+              onSlot&&onSlot(day,STA*60+snap(e.clientY-r.top)); }}
+            style={{position:"relative",height:TOT,borderLeft:"1px solid "+C.border,
+              background:C.s1,cursor:drag?"grabbing":"pointer"}}>
+
+            {/* hour gridlines */}
+            {Array.from({length:END-STA+1}).map((_,i)=>
+              <div key={i} style={{position:"absolute",top:i*SH,left:0,right:0,
+                borderTop:"1px solid "+C.border,pointerEvents:"none"}}/>)}
+
+            {!drag&&hov&&hov.day===day&&
+              <div style={{position:"absolute",left:3,right:3,top:((hov.min-STA*60)/60)*SH,
+                height:SH/2,background:C.pDim,borderRadius:6,border:"1px dashed "+C.p,
+                zIndex:4,pointerEvents:"none",display:"flex",alignItems:"center",paddingLeft:8}}>
+                <span style={{fontSize:9,color:C.p,fontWeight:700}}>{hhmm(hov.min)}</span></div>}
+
+            {drag&&ghost&&ghost.day===day&&
+              <div style={{position:"absolute",left:3,right:3,top:((ghost.min-STA*60)/60)*SH,
+                height:Math.max((drag.dur/60)*SH-3,22),background:drag.color+"33",
+                border:"2px dashed "+drag.color,borderRadius:7,zIndex:9,pointerEvents:"none",
+                padding:"3px 6px"}}>
+                <div style={{fontSize:9,fontWeight:800,color:drag.color}}>{hhmm(ghost.min)}</div>
+                <div style={{fontSize:8,color:drag.color}}>{drag.client}</div></div>}
+
+            {laid.map(a=>{
+              const svc=services.find(s=>s.id===a.serviceId)||{};
+              const st=staff.find(s=>s.id===a.staffId)||{};
+              const col=st.color||C.p;
+              const top=((a.start-STA*60)/60)*SH;
+              const h=Math.max((a.dur/60)*SH-3,22);
+              const n=a._cols||1, i=a._col||0;
+              const wPct=100/n;
+              const dragging=drag&&drag.id===a.id;
+              const narrow=n>1;
+              return <div key={a.id}
+                onMouseDown={e=>startDrag(e,a)}
+                onClick={e=>{e.stopPropagation(); if(!drag) onAppt&&onAppt(a);}}
+                title={`${a.client} · ${svc.name||""} · ${hhmm(a.start)}`}
+                style={{position:"absolute",top:top+2,height:h,
+                  left:`calc(${i*wPct}% + 3px)`,
+                  width:`calc(${wPct}% - ${n>1?5:6}px)`,
+                  background:"#fff",borderLeft:"3px solid "+col,
+                  border:"1px solid "+col+"55",borderLeftWidth:3,
+                  borderRadius:6,padding:narrow?"2px 4px":"3px 7px",
+                  cursor:"grab",zIndex:dragging?2:5,overflow:"hidden",
+                  opacity:dragging?.35:1,
+                  boxShadow:"0 1px 3px rgba(0,0,0,.10)"}}>
+                <div style={{fontSize:9,fontWeight:700,color:C.text,lineHeight:1.25,
+                  overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{a.client}</div>
+                {h>34&&!narrow&&<div style={{fontSize:8,color:C.sec,overflow:"hidden",
+                  textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{svc.name}</div>}
+                {h>48&&<div style={{fontSize:8,color:col,fontWeight:600}}>{hhmm(a.start)}</div>}
+              </div>;
+            })}
+          </div>;
+        })}
       </div>
     </div>
   </div>;
@@ -685,7 +1131,7 @@ function PageAppointments({appts,setAppts,onNew}){
           <div><div style={{fontSize:13,fontWeight:700,color:C.text}}>{a.client}</div><div style={{fontSize:11,color:C.sec,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{sv.name||"—"}</div></div>
           <div style={{display:"flex",gap:5,alignItems:"center"}}><div style={{width:6,height:6,borderRadius:"50%",background:st.color||C.p}}/><div style={{fontSize:11,color:C.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{st.name||"—"}</div></div>
           <div style={{fontSize:11,color:C.sec}}>{a.dur}m</div>
-          <div style={{fontSize:13,fontWeight:700,color:C.text}}>R{a.amount.toLocaleString()}</div>
+          <div style={{fontSize:13,fontWeight:700,color:C.text}}>R{Number(a.amount||0).toLocaleString()}</div>
           <div style={{fontSize:11,fontWeight:600,color:a.paid?C.g:C.a}}>{a.paid?"Paid":"Unpaid"}</div>
           <div style={{display:"flex",gap:6}}>
             <Tag label={a.status}/>
@@ -734,29 +1180,7 @@ function PageClients(){
       selectedId={sel} emptyText="No clients yet"/></Card>
     <Drawer open={!!c} onClose={()=>setSel(null)} mob={mob}
       title={c?.name} subtitle={c?`Client since ${c.joined}`:""}>
-      {c&&<>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:16}}>
-          {[["Visits",c.visits],["Lifetime","R"+(c.ltv||0).toLocaleString()],
-            ["Avg Spend","R"+(c.avg||0)],["Status",c.status]].map(x=>
-            <div key={x[0]} style={{background:C.s2,border:"1px solid "+C.border,borderRadius:8,padding:"9px 12px"}}>
-              <div style={{fontSize:9,color:C.sec,textTransform:"uppercase",letterSpacing:.4}}>{x[0]}</div>
-              <div style={{fontSize:15,fontWeight:800,color:C.p}}>{x[1]}</div></div>)}
-        </div>
-        <DrawerRow label="Email" value={c.email}/>
-        <DrawerRow label="Phone" value={c.phone}/>
-        <DrawerRow label="Last visit" value={c.last}/>
-        <DrawerRow label="Next appointment" value={c.next||"None booked"}
-          color={c.next?C.g:C.mut}/>
-        {(c.tags||[]).length>0&&<div style={{display:"flex",gap:5,margin:"12px 0"}}>
-          {(c.tags||[]).map(t=><Tag key={t} label={t}/>)}</div>}
-        {c.notes&&<div style={{background:C.s2,border:"1px solid "+C.border,borderRadius:8,
-          padding:11,margin:"12px 0",fontSize:11,color:C.text,lineHeight:1.6}}>{c.notes}</div>}
-        <div style={{display:"flex",gap:8,marginTop:14}}>
-          {[["Book",C.p],["WhatsApp",C.g],["Invoice",C.v]].map(x=>
-            <button key={x[0]} style={{flex:1,padding:"9px 4px",borderRadius:7,background:x[1]+"12",
-              border:"1px solid "+x[1]+"30",color:x[1],fontSize:11,fontWeight:700,cursor:"pointer"}}>{x[0]}</button>)}
-        </div>
-      </>}
+      {c&&<ClientDetail c={c} D={D}/>}
     </Drawer>
   </div>;
 }
@@ -818,7 +1242,17 @@ function PageInvoices(){
   const [showCreate,setShowCreate]=useState(false);
 
   if(showCreate) return <ModalCreateInvoice onClose={()=>setShowCreate(false)} onCreate={inv=>{setInvoices(p=>[inv,...p]);setShowCreate(false);}}/>;
-  if(sel){const sinv=invoices.find(i=>i.id===sel);if(sinv) return <InvoiceDetail inv={sinv} onBack={()=>setSel(null)} onMarkPaid={()=>{setInvoices(p=>p.map(i=>i.id===sel?{...i,status:"paid"}:i));setSel(null);}} onSend={()=>setInvoices(p=>p.map(i=>i.id===sel?{...i,status:"sent"}:i))}/>;}
+  if(sel){const sinv=invoices.find(i=>i.id===sel);if(sinv) return <InvoiceDetail inv={sinv} onBack={()=>setSel(null)} onMarkPaid={()=>{setInvoices(p=>p.map(i=>i.id===sel?{...i,status:"paid"}:i));setSel(null);}} onSend={()=>setInvoices(p=>p.map(i=>i.id===sel?{...i,status:"sent"}:i))} onAddPayment={async pay=>{
+      const inv=invoices.find(i=>i.id===sel);
+      setInvoices(p=>p.map(i=>{if(i.id!==sel)return i;
+        const list=[...(i.payments||[]),pay];
+        const done=list.reduce((s,x)=>s+Number(x.amount),0)>=calcInv(i).total-0.005;
+        return {...i,payments:list,status:done?"paid":i.status==="draft"?"sent":i.status};}));
+      if(D.addInvoicePayment&&inv?._uuid){
+        try{ await D.addInvoicePayment(inv._uuid,pay); D.reload&&D.reload(); }
+        catch(e){ console.error("Could not save payment:",e.message); }
+      }
+    }}/>;}
 
   const shown=filter==="all"?invoices:invoices.filter(i=>i.status===filter);
   const totI=invoices.reduce((a,i)=>a+calcInv(i).total,0);
@@ -858,7 +1292,7 @@ function PageInvoices(){
             <div style={{fontSize:10,color:C.mut,marginTop:2}}>Issued {inv.date} · Due {inv.due}</div>
           </div>
           <div style={{textAlign:"right"}}>
-            <div style={{fontSize:15,fontWeight:800,color:C.text}}>R{c.total.toLocaleString()}</div>
+            <div style={{fontSize:15,fontWeight:800,color:C.text}}>R{Number(c.total||0).toLocaleString()}</div>
             <span style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:20,background:s[0],color:s[1]}}>{inv.status}</span>
           </div>
           <Ic n="ti-chevron-right" size={14} style={{color:C.mut}}/>
@@ -867,43 +1301,183 @@ function PageInvoices(){
     </Card>
   </div>;
 }
-function InvoiceDetail({inv,onBack,onMarkPaid,onSend}){
-  const c=calcInv(inv);const sc={paid:[C.gBg,"#276749"],sent:[C.pBg,C.p],draft:[C.s3,C.sec],overdue:[C.rBg,C.r]};const s=sc[inv.status]||[C.s3,C.sec];
+function InvoiceDetail({inv,onBack,onMarkPaid,onSend,onAddPayment}){
+  const c=calcInv(inv);
+  const pays=invPayments(inv);
+  const paid=invPaid(inv);
+  const bal=Math.round((c.total-paid)*100)/100;
+  const settled=bal<=0.005;
+  const sc={paid:[C.gBg,"#276749"],sent:[C.pBg,C.p],draft:[C.s3,C.sec],overdue:[C.rBg,C.r]};
+  const st=sc[settled?"paid":inv.status]||[C.s3,C.sec];
+  const [adding,setAdding]=useState(false);
+  const [pf,setPf]=useState({amount:"",method:"Card",date:new Date().toISOString().slice(0,10),ref:""});
+  const up=(k,v)=>setPf(x=>({...x,[k]:v}));
+  function addPayment(){
+    const amt=Number(pf.amount);
+    if(!amt||amt<=0) return;
+    onAddPayment&&onAddPayment({id:Date.now(),date:pf.date,amount:amt,method:pf.method,ref:pf.ref});
+    setPf({amount:"",method:"Card",date:new Date().toISOString().slice(0,10),ref:""});
+    setAdding(false);
+  }
+  const inp={padding:"9px 11px",borderRadius:7,border:"1px solid "+C.border,fontSize:13,
+    outline:"none",boxSizing:"border-box",width:"100%",fontFamily:"inherit"};
+
   return <div>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16,flexWrap:"wrap",gap:10}}>
-      <button onClick={onBack} style={{display:"flex",alignItems:"center",gap:6,background:"none",border:"none",color:C.p,fontSize:13,fontWeight:600,cursor:"pointer",padding:0}}><Ic n="ti-arrow-left" size={16} style={{color:C.p}}/>All Invoices</button>
-      <div style={{display:"flex",gap:8}}>
-        {inv.status==="draft"&&<button onClick={onSend} style={{display:"flex",alignItems:"center",gap:5,padding:"8px 14px",borderRadius:7,background:C.pBg,border:"1px solid "+C.p+"40",color:C.p,fontSize:12,fontWeight:600,cursor:"pointer"}}><Ic n="ti-send" size={13} style={{color:C.p}}/>Send</button>}
-        {(inv.status==="sent"||inv.status==="overdue")&&<button onClick={onMarkPaid} style={{display:"flex",alignItems:"center",gap:5,padding:"8px 14px",borderRadius:7,background:C.gBg,border:"1px solid "+C.g+"30",color:C.g,fontSize:12,fontWeight:600,cursor:"pointer"}}><Ic n="ti-circle-check" size={13} style={{color:C.g}}/>Mark Paid</button>}
-        <button style={{display:"flex",alignItems:"center",gap:5,padding:"8px 14px",borderRadius:7,background:C.s2,border:"1px solid "+C.border,color:C.sec,fontSize:12,fontWeight:600,cursor:"pointer"}}><Ic n="ti-download" size={13} style={{color:C.sec}}/>PDF</button>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",
+      marginBottom:16,flexWrap:"wrap",gap:10}}>
+      <button onClick={onBack} style={{display:"flex",alignItems:"center",gap:6,background:"none",
+        border:"none",color:C.p,fontSize:13,fontWeight:600,cursor:"pointer",padding:0}}>
+        <Ic n="ti-arrow-left" size={16} style={{color:C.p}}/>All Invoices</button>
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        {!settled&&<button onClick={()=>setAdding(a=>!a)} style={{display:"flex",alignItems:"center",
+          gap:5,padding:"8px 14px",borderRadius:7,background:C.p,border:"none",color:"#fff",
+          fontSize:12,fontWeight:700,cursor:"pointer",boxShadow:"0 2px 6px "+C.p+"40"}}>
+          <Ic n="ti-plus" size={13} style={{color:"#fff"}}/>Record Payment</button>}
+        {inv.status==="draft"&&<button onClick={onSend} style={{display:"flex",alignItems:"center",
+          gap:5,padding:"8px 14px",borderRadius:7,background:C.pBg,border:"1px solid "+C.p+"35",
+          color:C.p,fontSize:12,fontWeight:600,cursor:"pointer"}}>
+          <Ic n="ti-send" size={13} style={{color:C.p}}/>Send</button>}
+        <button style={{display:"flex",alignItems:"center",gap:5,padding:"8px 14px",borderRadius:7,
+          background:C.s2,border:"1px solid "+C.border,color:C.sec,fontSize:12,cursor:"pointer"}}>
+          <Ic n="ti-download" size={13} style={{color:C.sec}}/>PDF</button>
       </div>
     </div>
-    <Card style={{maxWidth:700,margin:"0 auto"}}>
-      <div style={{padding:"28px 32px",background:"linear-gradient(135deg,#1e3a5f,#253d6e)",borderRadius:"10px 10px 0 0",display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:16}}>
-        <div><div style={{display:"flex",gap:10,alignItems:"center",marginBottom:8}}><div style={{width:34,height:34,borderRadius:8,background:"linear-gradient(135deg,#ec4899,#f472b6)",display:"flex",alignItems:"center",justifyContent:"center"}}><span style={{color:"#fff",fontWeight:900,fontSize:17}}>F</span></div><div style={{fontSize:16,fontWeight:800,color:"#fff"}}>FlowDesk</div></div>
-          <div style={{fontSize:11,color:"#8bafc8",lineHeight:1.7}}>Glow Beauty Studio · 123 Sandton Drive<br/>info@glowbeauty.co.za · VAT 4230187654</div>
-        </div>
-        <div style={{textAlign:"right"}}><div style={{fontSize:28,fontWeight:900,color:"#fff",letterSpacing:-1}}>INVOICE</div><div style={{fontSize:14,color:C.navA,fontWeight:800,marginTop:4}}>{inv.id}</div><div style={{marginTop:10,display:"inline-block",padding:"4px 14px",borderRadius:20,background:s[0],color:s[1],fontSize:11,fontWeight:700,textTransform:"uppercase"}}>{inv.status}</div></div>
+
+    {adding&&<Card style={{marginBottom:14,padding:"16px 18px",maxWidth:760,margin:"0 auto 14px"}}>
+      <div style={{fontSize:13,fontWeight:800,color:C.text,marginBottom:12}}>Record a payment</div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1.2fr",gap:10,marginBottom:12}}>
+        <div><div style={{fontSize:11,color:C.sec,marginBottom:4}}>Amount (R)</div>
+          <input autoFocus type="number" value={pf.amount} onChange={e=>up("amount",e.target.value)}
+            onKeyDown={e=>e.key==="Enter"&&addPayment()} placeholder={bal.toFixed(2)} style={inp}/></div>
+        <div><div style={{fontSize:11,color:C.sec,marginBottom:4}}>Date</div>
+          <input type="date" value={pf.date} onChange={e=>up("date",e.target.value)} style={inp}/></div>
+        <div><div style={{fontSize:11,color:C.sec,marginBottom:4}}>Method</div>
+          <select value={pf.method} onChange={e=>up("method",e.target.value)} style={inp}>
+            {["Card","EFT","Cash","PayLink","Petty Cash"].map(m=><option key={m}>{m}</option>)}</select></div>
+        <div><div style={{fontSize:11,color:C.sec,marginBottom:4}}>Reference</div>
+          <input value={pf.ref} onChange={e=>up("ref",e.target.value)} placeholder="Deposit, TXN no…" style={inp}/></div>
       </div>
-      <div style={{padding:"20px 32px"}}>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20,marginBottom:24,paddingBottom:20,borderBottom:"1px solid "+C.border}}>
-          <div><div style={{fontSize:9,color:C.sec,fontWeight:700,letterSpacing:.8,marginBottom:6,textTransform:"uppercase"}}>Bill To</div><div style={{fontSize:14,fontWeight:700,color:C.text}}>{inv.client}</div><div style={{fontSize:12,color:C.sec,lineHeight:1.6}}>{inv.email}<br/>{inv.address}</div></div>
-          <div style={{textAlign:"right"}}><div style={{fontSize:9,color:C.sec,fontWeight:700,letterSpacing:.8,marginBottom:6,textTransform:"uppercase"}}>Details</div>{[["Issue Date",inv.date],["Due Date",inv.due],["Ref",inv.id]].map(it=><div key={it[0]} style={{display:"flex",justifyContent:"flex-end",gap:16,fontSize:12,marginBottom:3}}><span style={{color:C.sec}}>{it[0]}</span><span style={{color:C.text,fontWeight:600}}>{it[1]}</span></div>)}</div>
-        </div>
-        <table style={{width:"100%",borderCollapse:"collapse",marginBottom:20}}>
-          <thead><tr style={{background:C.s2}}><th style={{textAlign:"left",padding:"9px 12px",fontSize:10,color:C.sec,fontWeight:700,textTransform:"uppercase",letterSpacing:.5}}>Description</th><th style={{textAlign:"center",padding:"9px 12px",fontSize:10,color:C.sec,fontWeight:700,width:50}}>Qty</th><th style={{textAlign:"right",padding:"9px 12px",fontSize:10,color:C.sec,fontWeight:700,width:90}}>Rate</th><th style={{textAlign:"right",padding:"9px 12px",fontSize:10,color:C.sec,fontWeight:700,width:90}}>Amount</th></tr></thead>
-          <tbody>{inv.items.map((it,i)=><tr key={i} style={{borderBottom:"1px solid "+C.border}}><td style={{padding:"11px 12px",fontSize:13,color:C.text}}>{it.desc}</td><td style={{padding:"11px 12px",fontSize:12,color:C.sec,textAlign:"center"}}>{it.qty||1}</td><td style={{padding:"11px 12px",fontSize:12,color:C.sec,textAlign:"right"}}>R{it.rate.toFixed(2)}</td><td style={{padding:"11px 12px",fontSize:13,color:C.text,fontWeight:700,textAlign:"right"}}>R{((it.qty||1)*it.rate).toFixed(2)}</td></tr>)}</tbody>
-        </table>
-        <div style={{display:"flex",justifyContent:"flex-end",marginBottom:20}}>
-          <div style={{minWidth:200}}>
-            {[["Subtotal","R"+c.subtotal.toFixed(2)],["VAT ("+inv.taxPct+"%)","R"+c.tax.toFixed(2)]].map(it=><div key={it[0]} style={{display:"flex",justifyContent:"space-between",fontSize:12,padding:"5px 0",borderBottom:"1px solid "+C.border}}><span style={{color:C.sec}}>{it[0]}</span><span style={{fontWeight:600}}>{it[1]}</span></div>)}
-            <div style={{display:"flex",justifyContent:"space-between",fontSize:17,paddingTop:10}}><span style={{fontWeight:700}}>Total Due</span><span style={{color:C.p,fontWeight:900}}>R{c.total.toFixed(2)}</span></div>
+      <div style={{display:"flex",gap:8}}>
+        <button onClick={()=>up("amount",String(bal))} style={{padding:"8px 14px",borderRadius:7,
+          background:C.s2,border:"1px solid "+C.border,color:C.sec,fontSize:12,cursor:"pointer"}}>
+          Pay full balance (R{bal.toFixed(2)})</button>
+        <button onClick={addPayment} style={{padding:"8px 18px",borderRadius:7,background:C.p,
+          border:"none",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>Add Payment</button>
+        <button onClick={()=>setAdding(false)} style={{padding:"8px 14px",borderRadius:7,
+          background:"#fff",border:"1px solid "+C.border,color:C.sec,fontSize:12,cursor:"pointer"}}>Cancel</button>
+      </div>
+    </Card>}
+
+    <div style={{background:C.s1,border:"1px solid "+C.border,borderRadius:12,padding:36,
+      maxWidth:760,margin:"0 auto",boxShadow:C.shM}}>
+
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",
+        marginBottom:28,flexWrap:"wrap",gap:16}}>
+        <div>
+          <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:8}}>
+            <div style={{width:34,height:34,borderRadius:8,
+              background:"linear-gradient(135deg,#ec4899,#f472b6)",display:"flex",
+              alignItems:"center",justifyContent:"center"}}>
+              <span style={{color:"#fff",fontWeight:900,fontSize:17}}>F</span></div>
+            <div style={{fontSize:17,fontWeight:800,color:C.text}}>FlowDesk</div>
           </div>
+          <div style={{fontSize:11,color:C.sec,lineHeight:1.7}}>
+            Glow Beauty Studio<br/>123 Sandton Drive · info@glowbeauty.co.za<br/>VAT No: 4230187654</div>
         </div>
-        {inv.notes&&<div style={{background:C.s2,borderRadius:8,padding:"10px 14px",fontSize:12,color:C.sec,marginBottom:16}}><span style={{fontWeight:600,color:C.text}}>Notes: </span>{inv.notes}</div>}
-        <div style={{borderTop:"1px solid "+C.border,paddingTop:16,fontSize:12,color:C.sec}}>Bank: FNB · Account: 62****8842 · Ref: <span style={{fontWeight:600,color:C.text}}>{inv.id} — {inv.client}</span></div>
+        <div style={{textAlign:"right"}}>
+          <div style={{fontSize:28,fontWeight:900,color:C.text,letterSpacing:-1}}>INVOICE</div>
+          <div style={{fontSize:14,color:C.p,fontWeight:800,marginTop:4}}>{inv.id}</div>
+          <div style={{marginTop:8,display:"inline-block",padding:"3px 12px",borderRadius:20,
+            background:st[0],color:st[1],fontSize:11,fontWeight:700,textTransform:"uppercase"}}>
+            {settled?"paid":inv.status}</div>
+        </div>
       </div>
-    </Card>
+
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:20,marginBottom:24,
+        paddingBottom:20,borderBottom:"1px solid "+C.border}}>
+        <div>
+          <div style={{fontSize:10,color:C.sec,fontWeight:700,letterSpacing:.8,marginBottom:6,
+            textTransform:"uppercase"}}>Bill To</div>
+          <div style={{fontSize:13,fontWeight:700,color:C.text}}>{inv.client}</div>
+          <div style={{fontSize:11,color:C.sec,lineHeight:1.6}}>{inv.email}<br/>{inv.address}</div>
+        </div>
+        <div style={{textAlign:"right"}}>
+          {[["Issue Date",inv.date],["Due Date",inv.due]].map(x=>
+            <div key={x[0]} style={{display:"flex",justifyContent:"flex-end",gap:14,fontSize:12,marginBottom:4}}>
+              <span style={{color:C.sec}}>{x[0]}</span>
+              <span style={{color:C.text,fontWeight:600}}>{x[1]}</span></div>)}
+        </div>
+      </div>
+
+      <table style={{width:"100%",borderCollapse:"collapse",marginBottom:20}}>
+        <thead><tr style={{background:C.s2}}>
+          {["Description","Qty","Rate","Amount"].map(h=>
+            <th key={h} style={{padding:"9px 12px",textAlign:h==="Description"?"left":"right",
+              fontSize:10,color:C.sec,fontWeight:700,textTransform:"uppercase",letterSpacing:.5}}>{h}</th>)}
+        </tr></thead>
+        <tbody>{inv.items.map((it,i)=>
+          <tr key={i} style={{borderBottom:"1px solid "+C.border}}>
+            <td style={{padding:"11px 12px",fontSize:12,color:C.text}}>{it.desc}</td>
+            <td style={{padding:"11px 12px",fontSize:12,color:C.sec,textAlign:"right"}}>{it.qty||1}</td>
+            <td style={{padding:"11px 12px",fontSize:12,color:C.sec,textAlign:"right"}}>R{it.rate}</td>
+            <td style={{padding:"11px 12px",fontSize:13,color:C.text,fontWeight:700,textAlign:"right"}}>
+              R{((it.qty||1)*it.rate).toFixed(2)}</td>
+          </tr>)}</tbody>
+      </table>
+
+      <div style={{display:"flex",justifyContent:"flex-end",marginBottom:pays.length?26:0}}>
+        <div style={{minWidth:260}}>
+          {[["Subtotal","R"+c.subtotal.toFixed(2)],["VAT ("+inv.taxPct+"%)","R"+c.tax.toFixed(2)]].map(x=>
+            <div key={x[0]} style={{display:"flex",justifyContent:"space-between",fontSize:12,
+              padding:"5px 0",borderBottom:"1px solid "+C.border}}>
+              <span style={{color:C.sec}}>{x[0]}</span>
+              <span style={{color:C.text,fontWeight:600}}>{x[1]}</span></div>)}
+          <div style={{display:"flex",justifyContent:"space-between",padding:"9px 0",
+            borderBottom:"1px solid "+C.border,fontSize:14}}>
+            <span style={{color:C.text,fontWeight:700}}>Invoice Total</span>
+            <span style={{color:C.text,fontWeight:800}}>R{c.total.toFixed(2)}</span></div>
+        </div>
+      </div>
+
+      {/* ── Wave-style payment statement ── */}
+      {pays.length>0&&<div style={{marginBottom:22}}>
+        <div style={{fontSize:10,color:C.sec,fontWeight:700,letterSpacing:.8,marginBottom:8,
+          textTransform:"uppercase"}}>Payments Received</div>
+        <table style={{width:"100%",borderCollapse:"collapse"}}>
+          <thead><tr style={{background:C.gBg}}>
+            {["Date","Method","Reference","Amount","Balance"].map(h=>
+              <th key={h} style={{padding:"7px 12px",fontSize:9,color:"#276749",fontWeight:700,
+                textTransform:"uppercase",letterSpacing:.4,
+                textAlign:["Amount","Balance"].includes(h)?"right":"left"}}>{h}</th>)}
+          </tr></thead>
+          <tbody>{(()=>{let run=c.total;return pays.map((p,i)=>{run=Math.round((run-Number(p.amount))*100)/100;
+            return <tr key={p.id||i} style={{borderBottom:"1px solid "+C.border}}>
+              <td style={{padding:"9px 12px",fontSize:12,color:C.sec}}>{p.date}</td>
+              <td style={{padding:"9px 12px",fontSize:12,color:C.text}}>{p.method}</td>
+              <td style={{padding:"9px 12px",fontSize:11,color:C.mut,fontFamily:"monospace"}}>{p.ref||"—"}</td>
+              <td style={{padding:"9px 12px",fontSize:13,color:C.g,fontWeight:700,textAlign:"right"}}>
+                −R{Number(p.amount).toFixed(2)}</td>
+              <td style={{padding:"9px 12px",fontSize:12,color:run<=0.005?C.g:C.text,
+                fontWeight:600,textAlign:"right"}}>R{Math.max(run,0).toFixed(2)}</td>
+            </tr>;});})()}</tbody>
+        </table>
+      </div>}
+
+      <div style={{display:"flex",justifyContent:"flex-end"}}>
+        <div style={{minWidth:260}}>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:12,padding:"5px 0"}}>
+            <span style={{color:C.sec}}>Total paid</span>
+            <span style={{color:C.g,fontWeight:700}}>R{paid.toFixed(2)}</span></div>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",
+            padding:"12px 14px",marginTop:6,borderRadius:9,
+            background:settled?C.gBg:C.aBg,border:"1px solid "+(settled?C.g:C.a)+"35"}}>
+            <span style={{fontSize:13,fontWeight:800,color:C.text}}>
+              {settled?"Paid in Full":"Balance Due"}</span>
+            <span style={{fontSize:18,fontWeight:900,color:settled?C.g:C.a}}>
+              {settled?"R0.00":"R"+bal.toFixed(2)}</span></div>
+        </div>
+      </div>
+    </div>
   </div>;
 }
 function ModalCreateInvoice({onClose,onCreate}){
@@ -1032,8 +1606,8 @@ function AccAccounts(){
         {accs.map((a,i)=><div key={a.id} style={{display:"grid",gridTemplateColumns:"80px 1fr 120px 120px 80px",gap:8,padding:"10px 20px",borderTop:i>0?"1px solid "+C.border:"none",alignItems:"center"}}>
           <div style={{fontSize:10,color:C.mut,fontFamily:"monospace"}}>{a.id}</div>
           <div style={{fontSize:12,color:C.text}}>{a.name}</div>
-          <div style={{fontSize:12,color:a.dr>0?C.text:C.mut,fontWeight:a.dr>0?600:400,textAlign:"right"}}>{a.dr>0?"R"+a.dr.toLocaleString():"—"}</div>
-          <div style={{fontSize:12,color:a.cr>0?C.text:C.mut,fontWeight:a.cr>0?600:400,textAlign:"right"}}>{a.cr>0?"R"+a.cr.toLocaleString():"—"}</div>
+          <div style={{fontSize:12,color:a.dr>0?C.text:C.mut,fontWeight:a.dr>0?600:400,textAlign:"right"}}>{a.dr>0?"R"+Number(a.dr||0).toLocaleString():"—"}</div>
+          <div style={{fontSize:12,color:a.cr>0?C.text:C.mut,fontWeight:a.cr>0?600:400,textAlign:"right"}}>{a.cr>0?"R"+Number(a.cr||0).toLocaleString():"—"}</div>
           <div style={{textAlign:"right"}}><span style={{fontSize:9,fontWeight:700,padding:"2px 6px",borderRadius:8,background:(tc[a.type]||C.sec)+"15",color:tc[a.type]||C.sec}}>{a.type}</span></div>
         </div>)}
         <div style={{display:"grid",gridTemplateColumns:"80px 1fr 120px 120px 80px",gap:8,padding:"9px 20px",background:C.s2,borderTop:"1px solid "+C.border}}>
@@ -1121,7 +1695,7 @@ function AccReconcile(){
         {col.items.map(it=><div key={it.id} onClick={()=>!it.matched&&col.setSel(col.sel===it.id?null:it.id)} style={{display:"grid",gridTemplateColumns:"70px 1fr 90px",gap:8,padding:"10px 16px",borderBottom:"1px solid "+C.border,cursor:it.matched?"default":"pointer",background:it.matched?C.gBg:col.sel===it.id?C.pDim:"transparent",opacity:it.matched?.7:1,alignItems:"center"}}>
           <div style={{fontSize:10,color:C.sec}}>{it.date.slice(5)}</div>
           <div><div style={{fontSize:11,fontWeight:500,color:it.matched?C.g:C.text}}>{it.desc}</div>{it.matched&&<div style={{fontSize:9,color:C.g,marginTop:1,display:"flex",alignItems:"center",gap:2}}><Ic n="ti-check" size={9} style={{color:C.g}}/>Matched</div>}</div>
-          <div style={{fontSize:11,fontWeight:700,color:it.type==="CR"?C.g:C.r,textAlign:"right"}}>{it.type==="CR"?"+":"-"}R{it.amount.toLocaleString()}</div>
+          <div style={{fontSize:11,fontWeight:700,color:it.type==="CR"?C.g:C.r,textAlign:"right"}}>{it.type==="CR"?"+":"-"}R{Number(it.amount||0).toLocaleString()}</div>
         </div>)}
       </Card>)}
     </div>
@@ -1243,8 +1817,8 @@ function AccTrial(){
       {D.accounts.map((a,i)=><div key={a.id} style={{display:"grid",gridTemplateColumns:"80px 1fr 120px 120px 80px",gap:8,padding:"10px 20px",borderTop:i>0?"1px solid "+C.border:"none",background:i%2===0?"transparent":C.s2+"60"}}>
         <div style={{fontSize:10,color:C.mut,fontFamily:"monospace"}}>{a.id}</div>
         <div style={{fontSize:12,color:C.text}}>{a.name}</div>
-        <div style={{fontSize:12,fontWeight:a.dr>0?600:400,color:a.dr>0?C.text:C.mut,textAlign:"right"}}>{a.dr>0?"R"+a.dr.toLocaleString():"—"}</div>
-        <div style={{fontSize:12,fontWeight:a.cr>0?600:400,color:a.cr>0?C.text:C.mut,textAlign:"right"}}>{a.cr>0?"R"+a.cr.toLocaleString():"—"}</div>
+        <div style={{fontSize:12,fontWeight:a.dr>0?600:400,color:a.dr>0?C.text:C.mut,textAlign:"right"}}>{a.dr>0?"R"+Number(a.dr||0).toLocaleString():"—"}</div>
+        <div style={{fontSize:12,fontWeight:a.cr>0?600:400,color:a.cr>0?C.text:C.mut,textAlign:"right"}}>{a.cr>0?"R"+Number(a.cr||0).toLocaleString():"—"}</div>
         <div style={{textAlign:"right"}}><span style={{fontSize:9,fontWeight:700,padding:"2px 6px",borderRadius:8,background:(tc[a.type]||C.sec)+"15",color:tc[a.type]||C.sec}}>{a.type}</span></div>
       </div>)}
       <div style={{display:"grid",gridTemplateColumns:"80px 1fr 120px 120px 80px",gap:8,padding:"12px 20px",background:balanced?C.gBg:C.rBg,borderTop:"2px solid "+(balanced?C.g:C.r)}}>
@@ -1303,8 +1877,8 @@ function AccVAT(){
         </div>
         {col.data.map((v,i)=><div key={i} style={{display:"grid",gridTemplateColumns:"1fr 100px 80px",gap:8,padding:"10px 20px",borderTop:i>0?"1px solid "+C.border:"none"}}>
           <div style={{fontSize:12,color:C.text}}>{v.desc}</div>
-          <div style={{fontSize:12,color:C.sec,textAlign:"right"}}>{v.tax>0?"R"+v.tax.toLocaleString():"Exempt"}</div>
-          <div style={{fontSize:12,fontWeight:v.vat>0?600:400,color:v.vat>0?col.color:C.mut,textAlign:"right"}}>{v.vat>0?"R"+v.vat.toLocaleString():"—"}</div>
+          <div style={{fontSize:12,color:C.sec,textAlign:"right"}}>{v.tax>0?"R"+Number(v.tax||0).toLocaleString():"Exempt"}</div>
+          <div style={{fontSize:12,fontWeight:v.vat>0?600:400,color:v.vat>0?col.color:C.mut,textAlign:"right"}}>{v.vat>0?"R"+Number(v.vat||0).toLocaleString():"—"}</div>
         </div>)}
         <div style={{display:"grid",gridTemplateColumns:"1fr 100px 80px",gap:8,padding:"10px 20px",background:col.color+"10",borderTop:"1px solid "+C.border}}>
           <div style={{fontSize:12,fontWeight:700,color:C.text}}>Total</div>
@@ -1354,7 +1928,7 @@ function PageServices(){
             <span>Staff: {D.staff.filter(s=>svc.staffIds.includes(s.id)).map(s=>s.name).join(", ")}</span>
           </div>
         </div>
-        <div style={{textAlign:"right"}}><div style={{fontSize:17,fontWeight:800,color:C.p}}>R{svc.price.toLocaleString()}</div><div style={{fontSize:10,color:C.sec}}>per session</div></div>
+        <div style={{textAlign:"right"}}><div style={{fontSize:17,fontWeight:800,color:C.p}}>R{Number(svc.price||0).toLocaleString()}</div><div style={{fontSize:10,color:C.sec}}>per session</div></div>
         <div style={{display:"flex",gap:6}}>
           <button style={{padding:"6px 12px",borderRadius:7,background:C.s2,border:"1px solid "+C.border,color:C.sec,fontSize:11,cursor:"pointer"}}><Ic n="ti-pencil" size={13} style={{color:C.sec}}/></button>
         </div>
@@ -1374,7 +1948,7 @@ function PageStaff(){
     {D.staff.map(s=><Card key={s.id}>
       <div style={{padding:"16px 20px",borderBottom:"1px solid "+C.border,display:"flex",gap:12,alignItems:"center"}}>
         <div style={{width:46,height:46,borderRadius:"50%",background:s.color+"20",border:"2px solid "+s.color+"40",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16,fontWeight:700,color:s.color,flexShrink:0}}>{s.av}</div>
-        <div style={{flex:1}}><div style={{fontSize:14,fontWeight:700,color:C.text}}>{s.name}</div><div style={{fontSize:11,color:C.sec}}>{s.role}</div><div style={{fontSize:10,color:C.sec,marginTop:2}}>{s.appts} appts · R{s.rev.toLocaleString()} this month</div></div>
+        <div style={{flex:1}}><div style={{fontSize:14,fontWeight:700,color:C.text}}>{s.name}</div><div style={{fontSize:11,color:C.sec}}>{s.role}</div><div style={{fontSize:10,color:C.sec,marginTop:2}}>{s.appts} appts · R{Number(s.rev||0).toLocaleString()} this month</div></div>
         <button style={{padding:"6px 12px",borderRadius:7,background:C.s2,border:"1px solid "+C.border,color:C.sec,fontSize:11,cursor:"pointer"}}>Edit</button>
       </div>
       <div style={{padding:"12px 20px",borderBottom:"1px solid "+C.border}}>
@@ -1490,64 +2064,186 @@ function PageMarketing(){
 /* ─── NEW APPOINTMENT MODAL ──────────────────────────────────────────────── */
 function ModalNewAppt({day,startMin,onClose,onAdd}){
   const D=useData();
-  const [step,setStep]=useState(1),[svcId,setSvcId]=useState(null),[staffId,setStaffId]=useState(null);
-  const [cName,setCName]=useState(""),[cEmail,setCEmail]=useState(""),[selDay,setSelDay]=useState(day||"Mon 11"),[selTime,setSelTime]=useState(startMin?minToTime(startMin):"09:00"),[deposit,setDeposit]=useState("");
-  const svc=D.services.find(s=>s.id===svcId);
-  function handleAdd(){onAdd({id:Date.now(),day:selDay,start:timeToMin(selTime),dur:svc?.duration||60,client:cName||"New Client",svcId,staffId,status:"confirmed",paid:false,amount:svc?.price||0});onClose();}
-  return <div style={{display:"flex",alignItems:"center",justifyContent:"center",background:"rgba(0,0,0,0.45)",minHeight:"100vh",padding:40,boxSizing:"border-box"}}>
-    <div style={{background:C.s1,borderRadius:14,width:480,maxWidth:"95vw",boxShadow:C.shM,overflow:"hidden"}}>
-      <div style={{padding:"18px 24px",background:C.nav,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-        <div><div style={{fontSize:15,fontWeight:800,color:"#fff"}}>New Appointment</div><div style={{fontSize:11,color:C.navT}}>Step {step} of 3</div></div>
-        <button onClick={onClose} style={{background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.2)",borderRadius:7,padding:"6px 10px",cursor:"pointer"}}><Ic n="ti-x" size={15} style={{color:"#fff"}}/></button>
+  const services=D.services||[], staff=D.staff||[], clients=D.clients||[];
+  const [step,setStep]=useState(1);
+  const [svcId,setSvcId]=useState(null);
+  const [staffId,setStaffId]=useState(null);
+  const [q,setQ]=useState("");
+  const [selDay,setSelDay]=useState(day||WEEK_DAYS[0]);
+  const [selTime,setSelTime]=useState(startMin?minToTime(startMin):"09:00");
+  const [f,setF]=useState({first:"",last:"",email:"",phone:"",cell:"",company:"",notes:"",deposit:""});
+  const up=(k,v)=>setF(x=>({...x,[k]:v}));
+
+  const svc=services.find(s=>s.id===svcId);
+  const eligible=svc?staff.filter(s=>!svc.staffIds?.length||svc.staffIds.includes(s.id)):staff;
+  const price=svc?priceFor(staffId,svc):0;
+  const matches=services.filter(s=>
+    s.name.toLowerCase().includes(q.toLowerCase())||
+    (s.cat||"").toLowerCase().includes(q.toLowerCase()));
+
+  const inp={width:"100%",padding:"10px 12px",borderRadius:8,border:"1px solid "+C.border,
+    fontSize:14,outline:"none",boxSizing:"border-box",fontFamily:"inherit"};
+  const lbl={fontSize:11,color:C.sec,marginBottom:5,fontWeight:600};
+  const canNext=()=>step===1?!!svcId&&staffId!=null:step===2?true:(f.first&&(f.phone||f.cell));
+
+  function save(){
+    onAdd({id:Date.now(),day:selDay,start:timeToMin(selTime),dur:svc?.dur||60,
+      client:((f.first+" "+f.last).trim())||"New Client",
+      serviceId:svcId,staffId,status:"confirmed",paid:false,amount:price,
+      email:f.email,phone:f.phone,cell:f.cell,company:f.company,notes:f.notes});
+    onClose();
+  }
+
+  return <div style={{display:"flex",alignItems:"center",justifyContent:"center",
+    background:"rgba(0,0,0,.45)",minHeight:"100vh",padding:24,boxSizing:"border-box"}}>
+    <div style={{background:C.s1,borderRadius:14,width:520,maxWidth:"96vw",maxHeight:"92vh",
+      overflowY:"auto",boxShadow:C.shM}}>
+
+      <div style={{padding:"16px 22px",background:C.nav,display:"flex",
+        justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,zIndex:2}}>
+        <div><div style={{fontSize:15,fontWeight:800,color:"#fff"}}>New Appointment</div>
+          <div style={{fontSize:11,color:C.navT}}>Step {step} of 3</div></div>
+        <button onClick={onClose} style={{background:"rgba(255,255,255,.1)",
+          border:"1px solid rgba(255,255,255,.2)",borderRadius:7,padding:"6px 10px",cursor:"pointer"}}>
+          <Ic n="ti-x" size={15} style={{color:"#fff"}}/></button>
       </div>
-      <div style={{padding:"20px 24px"}}>
+
+      <div style={{display:"flex",gap:4,padding:"12px 22px",background:C.s2}}>
+        {["Service & Therapist","Date & Time","Client Details"].map((l,i)=>
+          <div key={l} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
+            <div style={{width:22,height:22,borderRadius:"50%",display:"flex",alignItems:"center",
+              justifyContent:"center",background:step>i+1?C.g:step===i+1?C.p:C.border}}>
+              {step>i+1?<Ic n="ti-check" size={11} style={{color:"#fff"}}/>
+                :<span style={{fontSize:10,fontWeight:700,color:step===i+1?"#fff":C.sec}}>{i+1}</span>}</div>
+            <div style={{fontSize:8,color:step===i+1?C.p:C.sec,fontWeight:step===i+1?700:400,
+              textTransform:"uppercase",letterSpacing:.3,textAlign:"center"}}>{l}</div>
+          </div>)}
+      </div>
+
+      <div style={{padding:"18px 22px"}}>
         {step===1&&<div>
-          <div style={{fontSize:11,fontWeight:700,color:C.sec,marginBottom:14,textTransform:"uppercase",letterSpacing:.5}}>Select Service</div>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:16}}>
-            {D.services.map(s=><div key={s.id} onClick={()=>setSvcId(s.id===svcId?null:s.id)} style={{padding:"11px",border:"2px solid "+(svcId===s.id?s.color:C.border),borderRadius:9,cursor:"pointer",background:svcId===s.id?s.color+"12":"#fff",boxShadow:C.sh}}>
-              <div style={{fontSize:12,fontWeight:700,color:svcId===s.id?s.color:C.text}}>{s.name}</div>
-              <div style={{fontSize:10,color:C.sec,marginTop:2}}>{s.dur}min · R{s.price}</div>
-            </div>)}
+          <div style={{...lbl,marginBottom:6}}>Search for a service</div>
+          <div style={{background:C.s2,border:"1px solid "+C.border,borderRadius:8,padding:"9px 12px",
+            display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
+            <Ic n="ti-search" size={14} style={{color:C.mut}}/>
+            <input autoFocus value={q} onChange={e=>setQ(e.target.value)}
+              placeholder="Type to find a service…"
+              style={{background:"none",border:"none",outline:"none",fontSize:14,width:"100%"}}/>
+            {q&&<span onClick={()=>setQ("")} style={{cursor:"pointer",color:C.mut}}>×</span>}
           </div>
+          <div style={{maxHeight:190,overflowY:"auto",marginBottom:14}}>
+            {matches.map(s=>{const on=svcId===s.id;
+              return <div key={s.id} onClick={()=>setSvcId(s.id)}
+                style={{display:"flex",justifyContent:"space-between",alignItems:"center",
+                  padding:"10px 12px",marginBottom:6,borderRadius:9,cursor:"pointer",
+                  border:"2px solid "+(on?C.p:C.border),background:on?C.pBg:"#fff"}}>
+                <div><div style={{fontSize:13,fontWeight:700,color:on?C.p:C.text}}>{s.name}</div>
+                  <div style={{fontSize:11,color:C.sec}}>{s.cat} · {s.dur} min</div></div>
+                <div style={{fontSize:13,fontWeight:800,color:C.text}}>R{s.price}</div>
+              </div>;})}
+            {!matches.length&&<div style={{padding:16,textAlign:"center",color:C.sec,fontSize:12}}>
+              No services match "{q}"</div>}
+          </div>
+
           {svc&&<div>
-            <div style={{fontSize:11,fontWeight:700,color:C.sec,marginBottom:8,textTransform:"uppercase",letterSpacing:.5}}>Select Staff</div>
-            <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-              {D.staff.map(s=><div key={s.id} onClick={()=>setStaffId(s.id===staffId?null:s.id)} style={{display:"flex",gap:8,alignItems:"center",padding:"8px 12px",border:"2px solid "+(staffId===s.id?s.color:C.border),borderRadius:8,cursor:"pointer",background:staffId===s.id?s.color+"12":"#fff",boxShadow:C.sh}}>
-                <Av i={s.av} size={26}/><div><div style={{fontSize:11,fontWeight:600,color:C.text}}>{s.name}</div><div style={{fontSize:9,color:C.sec}}>{s.role}</div></div>
-              </div>)}
+            <div style={lbl}>Therapist — each may charge their own price</div>
+            <div style={{display:"flex",flexDirection:"column",gap:6}}>
+              {eligible.map(s=>{const on=staffId===s.id;const p=priceFor(s.id,svc);
+                return <div key={s.id} onClick={()=>setStaffId(s.id)}
+                  style={{display:"flex",justifyContent:"space-between",alignItems:"center",
+                    padding:"9px 12px",borderRadius:9,cursor:"pointer",
+                    border:"2px solid "+(on?s.color:C.border),background:on?s.color+"12":"#fff"}}>
+                  <div style={{display:"flex",alignItems:"center",gap:9}}>
+                    <div style={{width:26,height:26,borderRadius:"50%",background:s.color+"22",
+                      display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,
+                      fontWeight:700,color:s.color}}>{s.av}</div>
+                    <div><div style={{fontSize:12,fontWeight:700,color:C.text}}>{s.name}</div>
+                      <div style={{fontSize:10,color:C.sec}}>{s.role}</div></div>
+                  </div>
+                  <div style={{textAlign:"right"}}>
+                    <div style={{fontSize:13,fontWeight:800,color:s.color}}>R{p}</div>
+                    {p!==svc.price&&<div style={{fontSize:9,color:C.sec}}>std R{svc.price}</div>}
+                  </div>
+                </div>;})}
             </div>
           </div>}
         </div>}
+
         {step===2&&<div>
-          <div style={{fontSize:11,fontWeight:700,color:C.sec,marginBottom:14,textTransform:"uppercase",letterSpacing:.5}}>Date & Time</div>
           <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:14}}>
-            <div><div style={{fontSize:12,color:C.sec,marginBottom:5}}>Day</div><select value={selDay} onChange={e=>setSelDay(e.target.value)} style={inp}>{WEEK_DAYS.map(d=><option key={d} value={d}>{d}</option>)}</select></div>
-            <div><div style={{fontSize:12,color:C.sec,marginBottom:5}}>Time</div><select value={selTime} onChange={e=>setSelTime(e.target.value)} style={inp}>{Array.from({length:22}).map((_,i)=>{const m=480+i*30;return <option key={m} value={minToTime(m)}>{minToTime(m)}</option>;})}</select></div>
+            <div><div style={lbl}>Day</div>
+              <select value={selDay} onChange={e=>setSelDay(e.target.value)} style={inp}>
+                {WEEK_DAYS.map(d=><option key={d} value={d}>{d}</option>)}</select></div>
+            <div><div style={lbl}>Start time</div>
+              <select value={selTime} onChange={e=>setSelTime(e.target.value)} style={inp}>
+                {Array.from({length:22}).map((_,i)=>{const m=480+i*30;
+                  return <option key={m} value={minToTime(m)}>{minToTime(m)}</option>;})}</select></div>
           </div>
-          <div><div style={{fontSize:12,color:C.sec,marginBottom:5}}>Deposit (R)</div><input type="number" value={deposit} onChange={e=>setDeposit(e.target.value)} placeholder={svc?.deposit?"R"+svc.deposit+" required":"No deposit"} style={inp}/></div>
+          {svc&&<div style={{background:C.pBg,border:"1px solid "+C.p+"35",borderRadius:9,padding:"12px 14px"}}>
+            <div style={{fontSize:13,fontWeight:700,color:C.p,marginBottom:3}}>{svc.name}</div>
+            <div style={{fontSize:12,color:C.sec}}>
+              {selDay} · {selTime} → {minToTime(timeToMin(selTime)+(svc.dur||60))} ({svc.dur} min)</div>
+            <div style={{fontSize:12,color:C.text,fontWeight:700,marginTop:5}}>
+              {(staff.find(s=>s.id===staffId)||{}).name} · R{price}</div>
+          </div>}
         </div>}
+
         {step===3&&<div>
-          <div style={{fontSize:11,fontWeight:700,color:C.sec,marginBottom:14,textTransform:"uppercase",letterSpacing:.5}}>Client Details</div>
-          <div style={{display:"flex",gap:6,marginBottom:12,flexWrap:"wrap"}}>
-            {D.clients.slice(0,4).map(c=><div key={c.id} onClick={()=>{setCName(c.name);setCEmail(c.email);}} style={{padding:"6px 10px",border:"1px solid "+(cName===c.name?C.p:C.border),borderRadius:8,cursor:"pointer",background:cName===c.name?C.pBg:C.s2,boxShadow:C.sh}}>
-              <div style={{fontSize:10,fontWeight:600,color:cName===c.name?C.p:C.text}}>{c.name.split(" ")[0]}</div>
-            </div>)}
+          {clients.length>0&&<div style={{marginBottom:12}}>
+            <div style={lbl}>Existing client</div>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+              {clients.slice(0,5).map(c=>
+                <div key={c.id} onClick={()=>{const p=c.name.split(" ");
+                  setF(x=>({...x,first:p[0]||"",last:p.slice(1).join(" "),
+                    email:c.email||"",phone:c.phone||""}));}}
+                  style={{padding:"5px 11px",borderRadius:16,cursor:"pointer",fontSize:11,
+                    fontWeight:600,border:"1px solid "+C.border,background:C.s2,color:C.text}}>
+                  {c.name}</div>)}
+            </div>
+          </div>}
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12}}>
+            <div><div style={lbl}>First name *</div>
+              <input value={f.first} onChange={e=>up("first",e.target.value)} style={inp}/></div>
+            <div><div style={lbl}>Last name</div>
+              <input value={f.last} onChange={e=>up("last",e.target.value)} style={inp}/></div>
           </div>
-          <div style={{marginBottom:10}}><div style={{fontSize:12,color:C.sec,marginBottom:5}}>Name</div><input value={cName} onChange={e=>setCName(e.target.value)} placeholder="Client name" style={inp}/></div>
-          <div><div style={{fontSize:12,color:C.sec,marginBottom:5}}>Email</div><input type="email" value={cEmail} onChange={e=>setCEmail(e.target.value)} placeholder="email@example.com" style={inp}/></div>
+          <div style={{marginBottom:12}}><div style={lbl}>Email</div>
+            <input type="email" value={f.email} onChange={e=>up("email",e.target.value)} style={inp}/></div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12}}>
+            <div><div style={lbl}>Phone number</div>
+              <input type="tel" value={f.phone} onChange={e=>up("phone",e.target.value)}
+                placeholder="011 123 4567" style={inp}/></div>
+            <div><div style={lbl}>Cellphone number</div>
+              <input type="tel" value={f.cell} onChange={e=>up("cell",e.target.value)}
+                placeholder="+27 82 000 0000" style={inp}/></div>
+          </div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:12}}>
+            <div><div style={lbl}>Company</div>
+              <input value={f.company} onChange={e=>up("company",e.target.value)} style={inp}/></div>
+            <div><div style={lbl}>Deposit paid (R)</div>
+              <input type="number" value={f.deposit} onChange={e=>up("deposit",e.target.value)}
+                placeholder={svc?.deposit||"0"} style={inp}/></div>
+          </div>
+          <div><div style={lbl}>Notes for this treatment</div>
+            <textarea value={f.notes} onChange={e=>up("notes",e.target.value)}
+              placeholder="Allergies, preferences, skin concerns…"
+              style={{...inp,minHeight:60,resize:"vertical"}}/></div>
         </div>}
       </div>
-      <div style={{padding:"14px 24px",borderTop:"1px solid "+C.border,background:C.s2,display:"flex",gap:10}}>
-        {step>1&&<button onClick={()=>setStep(s=>s-1)} style={{flex:1,padding:"10px",borderRadius:8,background:"#fff",border:"1px solid "+C.border,color:C.sec,fontSize:13,cursor:"pointer"}}>Back</button>}
-        <button onClick={step<3?()=>setStep(s=>s+1):handleAdd} disabled={step===1&&!svcId} style={{flex:2,padding:"10px",borderRadius:8,background:step===1&&!svcId?C.s3:C.p,border:"none",color:step===1&&!svcId?C.mut:"#fff",fontSize:13,fontWeight:700,cursor:step===1&&!svcId?"default":"pointer",boxShadow:step===1&&!svcId?"none":"0 2px 6px "+C.p+"40"}}>
-          {step<3?"Continue":"Book Appointment"}
-        </button>
+
+      <div style={{padding:"12px 22px",borderTop:"1px solid "+C.border,background:C.s2,
+        display:"flex",gap:10,position:"sticky",bottom:0}}>
+        {step>1&&<button onClick={()=>setStep(s=>s-1)} style={{flex:1,padding:"11px",borderRadius:8,
+          background:"#fff",border:"1px solid "+C.border,color:C.sec,fontSize:13,cursor:"pointer"}}>Back</button>}
+        <button onClick={()=>step<3?canNext()&&setStep(s=>s+1):save()} disabled={!canNext()}
+          style={{flex:2,padding:"11px",borderRadius:8,border:"none",
+            background:canNext()?C.p:C.s3,color:canNext()?"#fff":C.mut,fontSize:13,fontWeight:700,
+            cursor:canNext()?"pointer":"default"}}>
+          {step<3?"Continue →":"Book Appointment"+(price?" · R"+price:"")}</button>
       </div>
     </div>
   </div>;
 }
-
-/* ─── PUBLIC BOOKING PAGE ────────────────────────────────────────────────── */
 function BookingPage({onClose}){
   const D=useData();
   const [step,setStep]=useState(1),[svc,setSvc]=useState(null),[staff,setStaff]=useState(null);
@@ -1614,7 +2310,7 @@ function BookingPage({onClose}){
         <div style={{display:"flex",flexDirection:"column",gap:10}}>
           {shownSvcs.map(s=>{const sel=svc?.id===s.id;return <div key={s.id} onClick={()=>setSvc(s)} style={{display:"flex",gap:16,alignItems:"flex-start",padding:"16px 20px",background:"#fff",border:"2px solid "+(sel?C.p:C.border),borderRadius:12,cursor:"pointer",boxShadow:sel?"0 0 0 4px "+C.p+"18":C.sh}}>
             <div style={{width:44,height:44,borderRadius:10,background:sel?C.p:C.s2,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n={s.icon} size={20} style={{color:sel?"#fff":C.sec}}/></div>
-            <div style={{flex:1}}><div style={{fontSize:15,fontWeight:700,color:C.text,marginBottom:3}}>{s.name}</div><div style={{fontSize:13,color:C.sec,marginBottom:8,lineHeight:1.5}}>{s.desc}</div><div style={{display:"flex",gap:16}}><span style={{fontSize:12,color:C.sec,display:"flex",alignItems:"center",gap:4}}><Ic n="ti-clock" size={12} style={{color:C.mut}}/>{s.dur} min</span><span style={{fontSize:15,fontWeight:800,color:C.p}}>R{s.price.toLocaleString()}</span></div></div>
+            <div style={{flex:1}}><div style={{fontSize:15,fontWeight:700,color:C.text,marginBottom:3}}>{s.name}</div><div style={{fontSize:13,color:C.sec,marginBottom:8,lineHeight:1.5}}>{s.desc}</div><div style={{display:"flex",gap:16}}><span style={{fontSize:12,color:C.sec,display:"flex",alignItems:"center",gap:4}}><Ic n="ti-clock" size={12} style={{color:C.mut}}/>{s.dur} min</span><span style={{fontSize:15,fontWeight:800,color:C.p}}>R{Number(s.price||0).toLocaleString()}</span></div></div>
             {sel&&<div style={{width:22,height:22,borderRadius:"50%",background:C.p,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n="ti-check" size={13} style={{color:"#fff"}}/></div>}
           </div>})}
         </div>
@@ -1882,7 +2578,7 @@ function InvSuppliers({mob}){
       {D.suppliers.map(s=><Card key={s.id}>
         <div style={{padding:"14px 18px",borderBottom:"1px solid "+C.border,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
           <div><div style={{fontSize:14,fontWeight:700,color:C.text}}>{s.name}</div><div style={{fontSize:11,color:C.sec,marginTop:2}}>{s.contact}</div></div>
-          {s.owed>0?<div style={{textAlign:"right"}}><div style={{fontSize:14,fontWeight:800,color:C.r}}>R{s.owed.toLocaleString()}</div><div style={{fontSize:9,color:C.sec}}>owed</div></div>:<span style={{fontSize:9,fontWeight:700,padding:"3px 10px",borderRadius:12,background:C.gBg,color:"#276749"}}>SETTLED</span>}
+          {s.owed>0?<div style={{textAlign:"right"}}><div style={{fontSize:14,fontWeight:800,color:C.r}}>R{Number(s.owed||0).toLocaleString()}</div><div style={{fontSize:9,color:C.sec}}>owed</div></div>:<span style={{fontSize:9,fontWeight:700,padding:"3px 10px",borderRadius:12,background:C.gBg,color:"#276749"}}>SETTLED</span>}
         </div>
         <div style={{padding:"10px 18px",display:"flex",justifyContent:"space-between",fontSize:11,color:C.sec}}>
           <span>{s.phone}</span><span>Terms: <strong style={{color:C.text}}>{s.terms}</strong></span><span>{s.products} products</span>
@@ -2000,9 +2696,9 @@ function AccCashFlow({mob}){
   const net=may.operating+may.investing+may.financing;
   return <div>
     <div style={{display:"grid",gridTemplateColumns:mob?"repeat(2,1fr)":"repeat(4,1fr)",gap:mob?10:14,marginBottom:18}}>
-      <KPI mob={mob} label="Operating" value={"R"+may.operating.toLocaleString()} sub="Cash from operations" color={C.g} icon="ti-trending-up"/>
-      <KPI mob={mob} label="Investing" value={"R"+may.investing.toLocaleString()} sub="Equipment purchases" color={C.v} icon="ti-building"/>
-      <KPI mob={mob} label="Financing" value={"R"+may.financing.toLocaleString()} sub="Loan repayments" color={C.a} icon="ti-building-bank"/>
+      <KPI mob={mob} label="Operating" value={"R"+Number(may.operating||0).toLocaleString()} sub="Cash from operations" color={C.g} icon="ti-trending-up"/>
+      <KPI mob={mob} label="Investing" value={"R"+Number(may.investing||0).toLocaleString()} sub="Equipment purchases" color={C.v} icon="ti-building"/>
+      <KPI mob={mob} label="Financing" value={"R"+Number(may.financing||0).toLocaleString()} sub="Loan repayments" color={C.a} icon="ti-building-bank"/>
       <KPI mob={mob} label="Net Cash Flow" value={"R"+net.toLocaleString()} color={net>0?C.g:C.r} icon="ti-cash"/>
     </div>
     <Card><CardHead title="Cash Flow Statement" sub="Monthly — Jan to May 2026"/>
@@ -2019,7 +2715,7 @@ function AccCashFlow({mob}){
         </ResponsiveContainer>
       </div>
       <div style={{padding:"0 20px 16px"}}>
-        {[["Cash from Operating Activities","R"+may.operating.toLocaleString(),C.g],["Cash used in Investing Activities","R"+may.investing.toLocaleString(),C.v],["Cash used in Financing Activities","R"+may.financing.toLocaleString(),C.a]].map((it,i)=>(
+        {[["Cash from Operating Activities","R"+Number(may.operating||0).toLocaleString(),C.g],["Cash used in Investing Activities","R"+Number(may.investing||0).toLocaleString(),C.v],["Cash used in Financing Activities","R"+Number(may.financing||0).toLocaleString(),C.a]].map((it,i)=>(
           <div key={i} style={{display:"flex",justifyContent:"space-between",fontSize:12,padding:"8px 0",borderBottom:"1px solid "+C.border}}><span style={{color:C.sec}}>{it[0]}</span><span style={{fontWeight:700,color:it[2]}}>{it[1]}</span></div>
         ))}
         <div style={{display:"flex",justifyContent:"space-between",padding:"12px 0 0",fontSize:14}}><span style={{fontWeight:800,color:C.text}}>Net Increase in Cash — May</span><span style={{fontWeight:900,color:net>0?C.g:C.r}}>R{net.toLocaleString()}</span></div>
@@ -2047,7 +2743,7 @@ function SchPackages({mob}){
         <div style={{padding:"14px 18px",borderBottom:"1px solid "+C.border,display:"flex",gap:12,alignItems:"center"}}>
           <div style={{width:40,height:40,borderRadius:10,background:C.pBg,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n={icons[p.type]} size={18} style={{color:C.p}}/></div>
           <div style={{flex:1}}><div style={{fontSize:13,fontWeight:700,color:C.text}}>{p.name}</div><div style={{fontSize:11,color:C.sec,marginTop:1}}>{p.includes}</div></div>
-          <div style={{fontSize:16,fontWeight:800,color:C.p}}>R{p.price.toLocaleString()}</div>
+          <div style={{fontSize:16,fontWeight:800,color:C.p}}>R{Number(p.price||0).toLocaleString()}</div>
         </div>
         <div style={{padding:"10px 18px",display:"flex",gap:24}}>
           <div><div style={{fontSize:16,fontWeight:800,color:C.text}}>{p.sold}</div><div style={{fontSize:9,color:C.sec,textTransform:"uppercase"}}>Sold</div></div>
@@ -2107,12 +2803,15 @@ const ACCOUNTING_NAV=[
   {id:"acc-bills",icon:"ti-receipt-2",label:"Bills (Payables)"},
   {id:"acc-aged",icon:"ti-hourglass",label:"Aged Receivables"},
   {id:"acc-cashflow",icon:"ti-wave-saw-tool",label:"Cash Flow"},
+  {id:"acc-daily",icon:"ti-clipboard-list",label:"Daily Activity"},
+  {id:"acc-enquiries",icon:"ti-message-dots",label:"Enquiries"},
 ];
 const SCHEDULING_NAV=[
   {id:"sch-calendar",icon:"ti-calendar",label:"Calendar"},
   {id:"sch-appointments",icon:"ti-calendar-event",label:"Appointments"},
   {id:"sch-services",icon:"ti-scissors",label:"Services"},
   {id:"sch-staff",icon:"ti-users",label:"Staff & Hours"},
+  {id:"sch-pricing",icon:"ti-currency-dollar",label:"Therapist Pricing"},
   {id:"sch-settings",icon:"ti-settings",label:"Settings"},
   {id:"sch-portal",icon:"ti-user-circle",label:"Client Portal"},
   {id:"sch-packages",icon:"ti-gift",label:"Packages & Vouchers"},
@@ -2221,6 +2920,7 @@ export default function App(){
     if(section==="sch-calendar")return <PageCalendar appts={appts} setAppts={setAppts} showNewAppt={showNewAppt} setShowNewAppt={setShowNewAppt} setNewSlot={setNewSlot}/>;
     if(section==="sch-appointments")return <PageAppointments appts={appts} setAppts={setAppts} onNew={()=>setShowNewAppt(true)}/>;
     if(section==="sch-services")return <PageServices/>;
+    if(section==="sch-pricing")return <PageStaffPricing mob={mob}/>;
     if(section==="sch-staff")return <PageStaff/>;
     if(section==="sch-settings")return <PageSchSettings/>;
     if(section==="sch-portal")return <PageClientPortal setShowBookingPage={setShowBookingPage}/>;
@@ -2231,6 +2931,8 @@ export default function App(){
     if(section==="acc-bills")return <AccBills mob={mob}/>;
     if(section==="acc-aged")return <AccAgedAR mob={mob}/>;
     if(section==="acc-cashflow")return <AccCashFlow mob={mob}/>;
+    if(section==="acc-daily")return <PageDailyActivity mob={mob}/>;
+    if(section==="acc-enquiries")return <PageEnquiries mob={mob}/>;
     /* Inventory (Sage parity) */
     if(section==="inv-products")return <InvProducts mob={mob}/>;
     if(section==="inv-pos")return <InvPurchaseOrders mob={mob}/>;

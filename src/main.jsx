@@ -13,6 +13,36 @@ const SB_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 const isConfigured = Boolean(SB_URL && SB_KEY)
 const supabase = isConfigured ? createClient(SB_URL, SB_KEY) : null
 
+
+/* ---------- shows any crash on screen instead of a blank page ---------- */
+class ErrorBoundary extends React.Component {
+  constructor(p){ super(p); this.state={err:null,info:null} }
+  static getDerivedStateFromError(err){ return {err} }
+  componentDidCatch(err,info){ this.setState({info}); console.error('[FlowDesk crash]',err,info) }
+  render(){
+    if(!this.state.err) return this.props.children
+    const msg = String(this.state.err && (this.state.err.stack || this.state.err.message || this.state.err))
+    return (
+      <div style={{minHeight:'100vh',background:'#f5f5f5',padding:24,
+        fontFamily:'-apple-system, Segoe UI, sans-serif'}}>
+        <div style={{maxWidth:760,margin:'40px auto',background:'#fff',borderRadius:12,
+          padding:28,boxShadow:'0 4px 16px rgba(0,0,0,.08)'}}>
+          <div style={{fontSize:20,fontWeight:800,color:'#1f2937',marginBottom:6}}>
+            Something went wrong</div>
+          <div style={{fontSize:13,color:'#6b7280',marginBottom:18}}>
+            Copy the text below and send it — it says exactly what broke.</div>
+          <pre style={{background:'#fef2f2',border:'1px solid #fecaca',color:'#b91c1c',
+            padding:14,borderRadius:8,fontSize:11,lineHeight:1.5,whiteSpace:'pre-wrap',
+            wordBreak:'break-word',maxHeight:320,overflow:'auto'}}>{msg}</pre>
+          <button onClick={()=>location.reload()} style={{marginTop:16,padding:'11px 20px',
+            borderRadius:8,border:'none',background:'#ec4899',color:'#fff',fontSize:14,
+            fontWeight:700,cursor:'pointer'}}>Reload</button>
+        </div>
+      </div>
+    )
+  }
+}
+
 /* ---------- Auth ---------- */
 const AuthCtx = createContext({})
 const useAuth = () => useContext(AuthCtx)
@@ -101,8 +131,25 @@ function DataProvider({ children }) {
     setLoading(true); setError(null)
 
     try {
-      const T = (name, sel = '*') =>
-        bid ? supabase.from(name).select(sel).eq('business_id', bid) : { data: [] }
+      // each table loads independently — one failure can't blank the app
+      const failed = []
+      const T = async (name, sel = '*') => {
+        if (!bid) return { data: [] }
+        try {
+          const res = await supabase.from(name).select(sel).eq('business_id', bid)
+          if (res.error) throw res.error
+          return res
+        } catch (err) {
+          console.warn(`[FlowDesk] could not load "${name}":`, err.message || err)
+          failed.push(name)
+          // retry with a plain select in case a joined column was the problem
+          try {
+            const res2 = await supabase.from(name).select('*').eq('business_id', bid)
+            if (!res2.error) return res2
+          } catch (_) {}
+          return { data: [] }
+        }
+      }
 
       const [
         appts, services, staff, clients, products, suppliers, pos, adjustments,
@@ -122,7 +169,7 @@ function DataProvider({ children }) {
         T('bank_statement_lines'),
         T('estimates', 'id,estimate_number,client_name,status,issue_date,expiry_date,estimate_items(description,rate)'),
         T('bills'),
-        T('invoices', 'id,invoice_number,client_name,total,due_date,status'),
+        T('invoices', 'id,invoice_number,client_name,total,due_date,issue_date,status,invoice_items(description,qty,rate),invoice_payments(id,paid_on,amount,method,reference)'),
         T('transactions', '*,clients(name)'),
         T('packages', 'id,name,type,price,includes_description,package_sales(status)'),
         T('waitlist', 'id,client_name,staff_preference,availability_note,created_at,services(name)'),
@@ -248,12 +295,20 @@ function DataProvider({ children }) {
           status: b.status === 'pending' && new Date(b.due_date) < new Date() ? 'overdue' : b.status,
           cat: b.category,
         })),
-        invoices: rows(invoices).map(i => ({
-          id: i.invoice_number, client: i.client_name, av: initials(i.client_name),
-          date: i.issue_date, due: i.due_date, status: i.status,
-          items: [{ desc: 'Services', qty: 1, rate: num(i.total) }], taxPct: 15,
-          email: '', address: '',
-        })),
+        invoices: rows(invoices).map(i => {
+          const items = (i.invoice_items || []).length
+            ? i.invoice_items.map(x => ({ desc: x.description, qty: x.qty || 1, rate: num(x.rate) }))
+            : [{ desc: 'Services', qty: 1, rate: Math.round(num(i.total) / 1.15 * 100) / 100 }]
+          return {
+            id: i.invoice_number, _uuid: i.id, client: i.client_name,
+            av: initials(i.client_name), date: i.issue_date, due: i.due_date,
+            status: i.status, items, taxPct: 15, email: '', address: '',
+            payments: (i.invoice_payments || []).map(p => ({
+              id: p.id, date: p.paid_on, amount: num(p.amount),
+              method: p.method, ref: p.reference,
+            })),
+          }
+        }),
         transactions: rows(txns).map(t => ({
           id: 'TXN-' + String(t.id).slice(0, 6).toUpperCase(),
           date: new Date(t.created_at).toLocaleDateString('en-ZA'),
@@ -277,10 +332,33 @@ function DataProvider({ children }) {
           id: b.id, name: b.name, plan: b.plan, status: b.status,
           staff: (b.business_staff || []).length, rev: 0, com: num(b.mrr),
         })),
+        // saves a payment against an invoice, then refreshes
+        addInvoicePayment: async (invoiceUuid, pay) => {
+          const { error } = await supabase.from('invoice_payments').insert({
+            business_id: bid, invoice_id: invoiceUuid, paid_on: pay.date,
+            amount: pay.amount, method: pay.method, reference: pay.ref,
+          })
+          if (error) throw error
+        },
+        // photo upload — writes to the 'treatment-photos' storage bucket
+        uploadPhoto: async (file, clientId, treatmentId) => {
+          const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
+          const path = `${bid}/${clientId}/${treatmentId}-${Date.now()}.${ext}`
+          const { error: upErr } = await supabase.storage
+            .from('treatment-photos').upload(path, file, { upsert: false })
+          if (upErr) throw upErr
+          await supabase.from('treatment_photos').insert({
+            business_id: bid, client_id: clientId, storage_path: path,
+          })
+          const { data: pub } = supabase.storage.from('treatment-photos').getPublicUrl(path)
+          return pub.publicUrl
+        },
+        reload,
         bookServices: svc,
         bookStaff: [{ id: 0, name: 'No preference', role: 'First available', av: '?' }, ...stf],
         conversations: [],
       })
+      if (failed.length) console.warn('[FlowDesk] tables that failed to load:', failed.join(', '))
     } catch (e) {
       console.error(e); setError(e.message)
     } finally {
@@ -417,6 +495,8 @@ function Gate() {
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <AuthProvider><Gate /></AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider><Gate /></AuthProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 )
