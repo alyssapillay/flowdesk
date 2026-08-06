@@ -332,6 +332,19 @@ function DataProvider({ children }) {
           id: b.id, name: b.name, plan: b.plan, status: b.status,
           staff: (b.business_staff || []).length, rev: 0, com: num(b.mrr),
         })),
+        // bulk import — used by the Import Data screen
+        importRows: async (table, records) => {
+          if (!bid) throw new Error('No business selected')
+          const stamped = records.map(r => ({ ...r, business_id: bid }))
+          let done = 0
+          for (let i = 0; i < stamped.length; i += 100) {
+            const batch = stamped.slice(i, i + 100)
+            const { error } = await supabase.from(table).insert(batch)
+            if (error) throw new Error(`Row ${i + 1}: ${error.message}`)
+            done += batch.length
+          }
+          return { count: done }
+        },
         // saves a payment against an invoice, then refreshes
         addInvoicePayment: async (invoiceUuid, pay) => {
           const { error } = await supabase.from('invoice_payments').insert({

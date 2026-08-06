@@ -736,6 +736,271 @@ function ClientDetail({c,D}){
   </>;
 }
 
+
+/* ═══════════ DATA IMPORT — bring businesses over from Sage / Wave / Xero / Excel ═══════════ */
+function parseCSV(text){
+  const out=[]; let row=[]; let field=""; let inQ=false;
+  text=String(text).replace(/^\uFEFF/,"");
+  for(let i=0;i<text.length;i++){
+    const ch=text[i], nx=text[i+1];
+    if(inQ){
+      if(ch==='"'&&nx==='"'){field+='"';i++;}
+      else if(ch==='"'){inQ=false;}
+      else field+=ch;
+    }else{
+      if(ch==='"'){inQ=true;}
+      else if(ch===','){row.push(field);field="";}
+      else if(ch==='\r'&&nx==='\n'){row.push(field);field="";out.push(row);row=[];i++;}
+      else if(ch==='\n'||ch==='\r'){row.push(field);field="";out.push(row);row=[];}
+      else field+=ch;
+    }
+  }
+  if(field.length||row.length){row.push(field);out.push(row);}
+  return out.filter(r=>r.some(c=>String(c).trim()!==""));
+}
+function toNum(v){
+  if(v==null||v==="")return 0;
+  const n=parseFloat(String(v).replace(/[R$€£\s,]/g,"").replace(/[()]/g,""));
+  return isNaN(n)?0:(String(v).includes("(")?-n:n);
+}
+/* what each import type needs, plus the header names other systems use */
+const IMPORT_TYPES={
+  clients:{label:"Clients & Contacts",icon:"ti-users",table:"clients",
+    fields:[
+      {key:"name",label:"Full name",required:true,aliases:["name","client","customer","customer name","client name","contact","contact name","display name","full name","company name"]},
+      {key:"email",label:"Email",aliases:["email","e-mail","email address","customer email"]},
+      {key:"phone",label:"Phone",aliases:["phone","telephone","tel","phone number","work phone","landline"]},
+      {key:"cellphone",label:"Cellphone",aliases:["cell","cellphone","mobile","mobile number","cell number","cell phone"]},
+      {key:"company",label:"Company",aliases:["company","business","organisation","organization","account name"]},
+      {key:"notes",label:"Notes",aliases:["notes","note","comment","comments","memo"]},
+    ]},
+  products:{label:"Products & Stock",icon:"ti-package",table:"products",
+    fields:[
+      {key:"name",label:"Product name",required:true,aliases:["name","product","item","description","item name","product name","item description"]},
+      {key:"sku",label:"SKU / Code",aliases:["sku","code","item code","product code","stock code","barcode","reference"]},
+      {key:"category",label:"Category",aliases:["category","type","group","item group","product category"]},
+      {key:"cost",label:"Cost price",aliases:["cost","cost price","unit cost","purchase price","buy price"]},
+      {key:"price",label:"Sell price",aliases:["price","sell price","unit price","sales price","selling price","retail","rate"]},
+      {key:"qty_on_hand",label:"Quantity",aliases:["qty","quantity","stock","on hand","qty on hand","stock on hand","quantity on hand"]},
+      {key:"reorder_point",label:"Reorder level",aliases:["reorder","reorder point","reorder level","minimum","min stock","low stock"]},
+    ]},
+  services:{label:"Services & Pricing",icon:"ti-scissors",table:"services",
+    fields:[
+      {key:"name",label:"Service name",required:true,aliases:["name","service","treatment","description","service name","item"]},
+      {key:"category",label:"Category",aliases:["category","type","group","department"]},
+      {key:"duration_minutes",label:"Duration (min)",aliases:["duration","minutes","time","length","duration minutes","mins"]},
+      {key:"price",label:"Price",required:true,aliases:["price","rate","amount","unit price","cost","fee","selling price"]},
+      {key:"deposit_amount",label:"Deposit",aliases:["deposit","booking fee","prepayment"]},
+    ]},
+  suppliers:{label:"Suppliers",icon:"ti-truck",table:"suppliers",
+    fields:[
+      {key:"name",label:"Supplier name",required:true,aliases:["name","supplier","vendor","supplier name","vendor name","company"]},
+      {key:"contact_email",label:"Email",aliases:["email","e-mail","contact email","email address"]},
+      {key:"phone",label:"Phone",aliases:["phone","tel","telephone","contact number","mobile"]},
+      {key:"payment_terms",label:"Payment terms",aliases:["terms","payment terms","credit terms"]},
+      {key:"balance_owed",label:"Balance owed",aliases:["balance","owed","outstanding","amount due","balance due","payable"]},
+    ]},
+};
+const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function autoMap(headers,fields){
+  const map={};
+  fields.forEach(f=>{
+    const hit=headers.findIndex(h=>f.aliases.some(a=>norm(a)===norm(h)));
+    const loose=hit===-1?headers.findIndex(h=>f.aliases.some(a=>norm(h).includes(norm(a))&&norm(a).length>3)):-1;
+    const idx=hit!==-1?hit:loose;
+    if(idx!==-1) map[f.key]=idx;
+  });
+  return map;
+}
+
+function PageImport({mob}){
+  const D=useData();
+  const [type,setType]=useState("clients");
+  const [raw,setRaw]=useState("");
+  const [rows,setRows]=useState(null);
+  const [map,setMap]=useState({});
+  const [busy,setBusy]=useState(false);
+  const [result,setResult]=useState(null);
+  const cfg=IMPORT_TYPES[type];
+
+  function load(text){
+    const parsed=parseCSV(text);
+    if(parsed.length<2){ setResult({error:"That file needs a header row and at least one row of data."}); return; }
+    setRows(parsed); setMap(autoMap(parsed[0],cfg.fields)); setResult(null);
+  }
+  function onFile(e){
+    const f=e.target.files?.[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>{ setRaw(String(r.result)); load(String(r.result)); };
+    r.readAsText(f);
+  }
+  function reset(){ setRows(null); setMap({}); setRaw(""); setResult(null); }
+
+  const headers=rows?rows[0]:[];
+  const body=rows?rows.slice(1):[];
+  const missing=cfg.fields.filter(f=>f.required&&map[f.key]==null);
+
+  function buildRecords(){
+    return body.map((r,i)=>{
+      const rec={_row:i+2};
+      cfg.fields.forEach(f=>{
+        const idx=map[f.key];
+        if(idx==null) return;
+        const v=(r[idx]??"").trim();
+        rec[f.key]=["cost","price","qty_on_hand","reorder_point","duration_minutes",
+          "deposit_amount","balance_owed"].includes(f.key)?toNum(v):v;
+      });
+      return rec;
+    }).filter(r=>String(r.name||"").trim()!=="");
+  }
+  const preview=rows?buildRecords():[];
+
+  async function doImport(){
+    setBusy(true); setResult(null);
+    const records=buildRecords().map(({_row,...r})=>r);
+    if(!D.importRows){
+      setResult({demo:true,count:records.length});
+      setBusy(false); return;
+    }
+    try{
+      const res=await D.importRows(cfg.table,records);
+      setResult({ok:true,count:res?.count??records.length});
+      D.reload&&D.reload();
+    }catch(e){ setResult({error:e.message||"Import failed"}); }
+    finally{ setBusy(false); }
+  }
+
+  function template(){
+    const head=cfg.fields.map(f=>f.label).join(",");
+    const blob=new Blob([head+"\n"],{type:"text/csv"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download=type+"-template.csv"; a.click();
+  }
+
+  const box={border:"2px dashed "+C.border,borderRadius:12,padding:"28px 20px",textAlign:"center",
+    background:C.s2};
+
+  return <div>
+    <div style={{background:C.pBg,border:"1px solid "+C.p+"30",borderRadius:9,padding:"12px 15px",
+      marginBottom:16,fontSize:12,color:C.p,lineHeight:1.6}}>
+      <strong>Bringing a business across?</strong> Export a CSV from their current system
+      (Sage, Wave, Xero, QuickBooks or Excel all do this), then drop it in below.
+      Column names are matched automatically — you can correct any it gets wrong.
+    </div>
+
+    <div style={{display:"flex",gap:8,marginBottom:16,flexWrap:"wrap"}}>
+      {Object.entries(IMPORT_TYPES).map(([k,v])=>
+        <button key={k} onClick={()=>{setType(k);reset();}}
+          style={{display:"flex",alignItems:"center",gap:7,padding:"9px 15px",borderRadius:9,
+            cursor:"pointer",border:"1.5px solid "+(type===k?C.p:C.border),
+            background:type===k?C.pBg:C.s1,color:type===k?C.p:C.sec,
+            fontSize:12,fontWeight:type===k?700:500,boxShadow:C.sh}}>
+          <Ic n={v.icon} size={14} style={{color:type===k?C.p:C.sec}}/>{v.label}</button>)}
+    </div>
+
+    {!rows&&<Card style={{padding:20}}>
+      <label style={{...box,display:"block",cursor:"pointer"}}>
+        <Ic n="ti-file-upload" size={34} style={{color:C.p}}/>
+        <div style={{fontSize:15,fontWeight:700,color:C.text,marginTop:10}}>
+          Choose a CSV file</div>
+        <div style={{fontSize:12,color:C.sec,marginTop:4}}>
+          Exported from Sage, Wave, Xero, QuickBooks or Excel</div>
+        <input type="file" accept=".csv,text/csv" onChange={onFile} style={{display:"none"}}/>
+      </label>
+      <div style={{textAlign:"center",margin:"14px 0 10px",fontSize:12,color:C.mut}}>or</div>
+      <textarea value={raw} onChange={e=>setRaw(e.target.value)}
+        placeholder="Paste CSV text here…"
+        style={{width:"100%",minHeight:90,padding:12,borderRadius:9,fontSize:12,
+          border:"1px solid "+C.border,outline:"none",boxSizing:"border-box",
+          fontFamily:"monospace",resize:"vertical"}}/>
+      <div style={{display:"flex",gap:8,marginTop:10,flexWrap:"wrap"}}>
+        <button onClick={()=>raw.trim()&&load(raw)} style={{padding:"9px 18px",borderRadius:8,
+          background:C.p,border:"none",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer"}}>
+          Read pasted text</button>
+        <button onClick={template} style={{padding:"9px 16px",borderRadius:8,background:C.s1,
+          border:"1px solid "+C.border,color:C.sec,fontSize:12,cursor:"pointer"}}>
+          <Ic n="ti-download" size={12} style={{color:C.sec}}/> Download blank template</button>
+      </div>
+      {result?.error&&<div style={{marginTop:12,padding:"10px 13px",borderRadius:8,
+        background:C.rBg,border:"1px solid "+C.r+"35",color:C.r,fontSize:12}}>{result.error}</div>}
+    </Card>}
+
+    {rows&&<>
+      <Card style={{marginBottom:14}}>
+        <CardHead title="Match the columns"
+          sub={body.length+" rows found · "+headers.length+" columns in the file"}/>
+        <div style={{padding:"14px 18px"}}>
+          {cfg.fields.map(f=>{
+            const idx=map[f.key];
+            const ok=idx!=null;
+            return <div key={f.key} style={{display:"flex",alignItems:"center",gap:12,
+              padding:"8px 0",borderBottom:"1px solid "+C.border}}>
+              <div style={{width:150,fontSize:12,fontWeight:600,color:C.text}}>
+                {f.label}{f.required&&<span style={{color:C.r}}> *</span>}</div>
+              <Ic n="ti-arrow-right" size={13} style={{color:C.mut}}/>
+              <select value={idx==null?"":idx}
+                onChange={e=>setMap(m=>({...m,[f.key]:e.target.value===""?null:Number(e.target.value)}))}
+                style={{flex:1,padding:"7px 10px",borderRadius:7,fontSize:12,outline:"none",
+                  background:"#fff",border:"1px solid "+(ok?C.g+"55":f.required?C.r+"55":C.border)}}>
+                <option value="">— not imported —</option>
+                {headers.map((h,i)=><option key={i} value={i}>{h}</option>)}
+              </select>
+              {ok&&<Ic n="ti-check" size={14} style={{color:C.g}}/>}
+            </div>;})}
+        </div>
+      </Card>
+
+      {missing.length>0&&<div style={{padding:"11px 14px",borderRadius:8,background:C.rBg,
+        border:"1px solid "+C.r+"35",color:C.r,fontSize:12,marginBottom:14}}>
+        Still needed: {missing.map(f=>f.label).join(", ")} — pick the matching column above.</div>}
+
+      <Card style={{marginBottom:14}}>
+        <CardHead title="Preview" sub={"First 5 of "+preview.length+" records that will be created"}/>
+        <div style={{overflowX:"auto"}}>
+          <div style={{minWidth:600}}>
+            <div style={{display:"grid",gridTemplateColumns:`repeat(${cfg.fields.length},1fr)`,
+              gap:8,padding:"8px 16px",background:C.s2,borderBottom:"1px solid "+C.border}}>
+              {cfg.fields.map(f=><div key={f.key} style={{fontSize:9,fontWeight:700,color:C.sec,
+                textTransform:"uppercase",letterSpacing:.4}}>{f.label}</div>)}
+            </div>
+            {preview.slice(0,5).map((r,i)=>
+              <div key={i} style={{display:"grid",gridTemplateColumns:`repeat(${cfg.fields.length},1fr)`,
+                gap:8,padding:"8px 16px",borderTop:i?"1px solid "+C.border:"none"}}>
+                {cfg.fields.map(f=><div key={f.key} style={{fontSize:11,color:C.text,
+                  overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+                  {r[f.key]===""||r[f.key]==null?<span style={{color:C.mut}}>—</span>:String(r[f.key])}</div>)}
+              </div>)}
+            {!preview.length&&<div style={{padding:20,textAlign:"center",color:C.sec,fontSize:12}}>
+              No usable rows — check the name column is mapped.</div>}
+          </div>
+        </div>
+      </Card>
+
+      {result?.ok&&<div style={{padding:"12px 15px",borderRadius:9,background:C.gBg,
+        border:"1px solid "+C.g+"40",color:"#276749",fontSize:13,fontWeight:600,marginBottom:14}}>
+        Imported {result.count} {cfg.label.toLowerCase()} successfully.</div>}
+      {result?.demo&&<div style={{padding:"12px 15px",borderRadius:9,background:C.aBg,
+        border:"1px solid "+C.a+"40",color:"#92400e",fontSize:12,marginBottom:14}}>
+        Preview only — {result.count} records are ready, but this browser isn't connected to a
+        database right now, so nothing was saved.</div>}
+      {result?.error&&<div style={{padding:"12px 15px",borderRadius:9,background:C.rBg,
+        border:"1px solid "+C.r+"40",color:C.r,fontSize:12,marginBottom:14}}>{result.error}</div>}
+
+      <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+        <button onClick={reset} style={{padding:"11px 18px",borderRadius:8,background:C.s1,
+          border:"1px solid "+C.border,color:C.sec,fontSize:13,cursor:"pointer"}}>
+          Start over</button>
+        <button onClick={doImport} disabled={busy||!!missing.length||!preview.length}
+          style={{padding:"11px 24px",borderRadius:8,border:"none",fontSize:13,fontWeight:700,
+            background:(busy||missing.length||!preview.length)?C.s3:C.p,
+            color:(busy||missing.length||!preview.length)?C.mut:"#fff",
+            cursor:(busy||missing.length||!preview.length)?"default":"pointer"}}>
+          {busy?"Importing…":`Import ${preview.length} ${cfg.label.toLowerCase()}`}</button>
+      </div>
+    </>}
+  </div>;
+}
+
 /* ─── Nav structure ──────────────────────────────────────────────────────── */
 const NAV_GROUPS = [
   {label:"OVERVIEW",items:[
@@ -743,6 +1008,7 @@ const NAV_GROUPS = [
     {id:"clients",icon:"ti-users",label:"Clients"},
     {id:"whatsapp",icon:"ti-brand-whatsapp",label:"WhatsApp",badge:2},
     {id:"marketing",icon:"ti-speakerphone",label:"Marketing"},
+  {id:"import",icon:"ti-file-import",label:"Import Data"},
   ]},
   {label:"SCHEDULING",items:[
     {id:"calendar",icon:"ti-calendar",label:"Calendar"},
@@ -2906,6 +3172,7 @@ export default function App(){
     if(section==="invoices")return <PageInvoices/>;
     if(section==="whatsapp")return <PageWhatsApp/>;
     if(section==="marketing")return <PageMarketing/>;
+    if(section==="import")return <PageImport mob={mob}/>;
     /* Accounting */
     if(section==="acc-overview")return <AccOverview/>;
     if(section==="acc-accounts")return <AccAccounts/>;
