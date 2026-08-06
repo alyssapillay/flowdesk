@@ -1008,7 +1008,6 @@ const NAV_GROUPS = [
     {id:"clients",icon:"ti-users",label:"Clients"},
     {id:"whatsapp",icon:"ti-brand-whatsapp",label:"WhatsApp",badge:2},
     {id:"marketing",icon:"ti-speakerphone",label:"Marketing"},
-  {id:"import",icon:"ti-file-import",label:"Import Data"},
   ]},
   {label:"SCHEDULING",items:[
     {id:"calendar",icon:"ti-calendar",label:"Calendar"},
@@ -3054,6 +3053,7 @@ const PLATFORM_NAV=[
   {id:"invoices",icon:"ti-file-invoice",label:"Invoices"},
   {id:"whatsapp",icon:"ti-brand-whatsapp",label:"WhatsApp",badge:2},
   {id:"marketing",icon:"ti-speakerphone",label:"Marketing"},
+  {id:"import",icon:"ti-file-import",label:"Import Data"},
 ];
 const ACCOUNTING_NAV=[
   {id:"acc-overview",icon:"ti-layout-dashboard",label:"Overview"},
@@ -3266,7 +3266,7 @@ export default function App(){
             {!mob&&<div style={{fontSize:9,color:C.sec,textTransform:"uppercase",letterSpacing:.4}}>Saturday 9 May 2026 · {module} module{module==="platform"?" — "+role+" view":""}</div>}
           </div>
           {!hasSidebar&&<div style={{display:"flex",gap:4}}>{MODULES.map(m=><button key={m.id} onClick={()=>switchModule(m.id)} style={{padding:"5px 8px",borderRadius:6,border:"1px solid "+(module===m.id?C.p:C.border),background:module===m.id?C.pBg:C.s1,color:module===m.id?C.p:C.sec,fontSize:9,fontWeight:module===m.id?700:400,cursor:"pointer"}}><Ic n={m.icon} size={11} style={{color:module===m.id?C.p:C.sec}}/></button>)}</div>}
-          {!hasSidebar&&<div style={{display:"flex",gap:4,overflowX:"auto"}}>{currentNav.slice(0,5).map(item=>{const act=section===item.id;return <button key={item.id} onClick={()=>setSection(item.id)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:1,padding:"5px 8px",border:"none",borderBottom:"2px solid "+(act?C.p:"transparent"),background:"transparent",color:act?C.p:C.sec,fontSize:8,fontWeight:act?700:400,cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}}><Ic n={item.icon} size={16} style={{color:act?C.p:C.sec}}/>{item.label.split(" ")[0]}</button>})}</div>}
+          {!hasSidebar&&<div style={{display:"flex",gap:4,overflowX:"auto"}}>{currentNav.map(item=>{const act=section===item.id;return <button key={item.id} onClick={()=>setSection(item.id)} style={{display:"flex",flexDirection:"column",alignItems:"center",gap:1,padding:"5px 8px",border:"none",borderBottom:"2px solid "+(act?C.p:"transparent"),background:"transparent",color:act?C.p:C.sec,fontSize:8,fontWeight:act?700:400,cursor:"pointer",whiteSpace:"nowrap",flexShrink:0}}><Ic n={item.icon} size={16} style={{color:act?C.p:C.sec}}/>{item.label.split(" ")[0]}</button>})}</div>}
           <div style={{display:"flex",gap:6}}>
             <button style={{width:36,height:36,borderRadius:8,background:"#fff",border:"1px solid "+C.border,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",position:"relative",boxShadow:C.sh}}><Ic n="ti-bell" size={14} style={{color:C.sec}}/><div style={{position:"absolute",top:6,right:6,width:5,height:5,borderRadius:"50%",background:C.r,border:"1.5px solid #fff"}}/></button>
             <div style={{width:36,height:36,borderRadius:8,background:C.pBg,border:"1px solid "+C.p+"40",display:"flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:800,color:C.p,cursor:"pointer"}}>AO</div>
